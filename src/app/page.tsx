@@ -44,6 +44,7 @@ export default function Home() {
   const [filterDifficulty, setFilterDifficulty] = useState("All");
   const [programInput, setProgramInput] = useState<string>("");
   const [showInput, setShowInput] = useState<boolean>(false);
+  const [breakpoints, setBreakpoints] = useState<number[]>([]);
 
   const playIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isDesktop = useIsDesktop();
@@ -118,6 +119,21 @@ export default function Home() {
     setPyodideError(null);
   }, []);
 
+  // Toggle a breakpoint on a line number
+  const handleToggleBreakpoint = useCallback((line: number) => {
+    setBreakpoints((prev) =>
+      prev.includes(line) ? prev.filter((l) => l !== line) : [...prev, line].sort((a, b) => a - b)
+    );
+  }, []);
+
+  // Check if current step is at a breakpoint
+  const atBreakpoint = useMemo(() => {
+    if (!traceResult || breakpoints.length === 0) return false;
+    const step = traceResult.steps[currentStepIndex];
+    if (!step || step.type === "call" && step.funcName === "<module>") return false;
+    return breakpoints.includes(step.lineNo);
+  }, [traceResult, currentStepIndex, breakpoints]);
+
   useEffect(() => {
     if (!isPlaying || !traceResult) return;
     const total = traceResult.steps.length;
@@ -127,19 +143,33 @@ export default function Home() {
           setIsPlaying(false);
           return prev;
         }
-        return prev + 1;
+        const next = prev + 1;
+        // Stop at breakpoint (if breakpoints exist)
+        if (breakpoints.length > 0) {
+          const nextStep = traceResult.steps[next];
+          if (nextStep && breakpoints.includes(nextStep.lineNo) && nextStep.type !== "call") {
+            setIsPlaying(false);
+          }
+        }
+        return next;
       });
     }, speed);
     return () => {
       if (playIntervalRef.current) clearInterval(playIntervalRef.current);
     };
-  }, [isPlaying, speed, traceResult]);
+  }, [isPlaying, speed, traceResult, breakpoints]);
 
   useEffect(() => {
     if (traceResult && currentStepIndex >= traceResult.steps.length - 1) {
       setIsPlaying(false);
     }
   }, [currentStepIndex, traceResult]);
+
+  // Continue to next breakpoint (or end if no more breakpoints)
+  const handleContinue = useCallback(() => {
+    if (!traceResult) return;
+    setIsPlaying(true);
+  }, [traceResult]);
 
   const handleSelectExample = (id: string) => {
     const ex = SAMPLE_CODES.find((e) => e.id === id);
@@ -150,6 +180,7 @@ export default function Home() {
       setCurrentStepIndex(0);
       setIsPlaying(false);
       setPyodideError(null);
+      setBreakpoints([]); // Clear breakpoints when switching examples
     }
   };
 
@@ -241,12 +272,15 @@ export default function Home() {
       totalSteps={traceResult.steps.length}
       isPlaying={isPlaying}
       speed={speed}
+      hasBreakpoints={breakpoints.length > 0}
+      atBreakpoint={atBreakpoint}
       onPlay={() => {
         if (currentStepIndex >= traceResult.steps.length - 1) {
           setCurrentStepIndex(0);
         }
         setIsPlaying(true);
       }}
+      onContinue={handleContinue}
       onPause={() => setIsPlaying(false)}
       onStepForward={() =>
         setCurrentStepIndex((i) => Math.min(i + 1, traceResult.steps.length - 1))
@@ -259,7 +293,7 @@ export default function Home() {
     />
   ) : (
     <div className="flex items-center justify-center py-1 text-[11px] text-zinc-400 sm:text-[12px]">
-      Press Run to start. Arrow keys to step, space to play/pause.
+      Press Run to start. Click line numbers to add breakpoints.
     </div>
   );
 
@@ -404,7 +438,7 @@ export default function Home() {
           <ResizablePanelGroup direction="horizontal" className="h-full">
             <ResizablePanel defaultSize={50} minSize={30}>
               <ResizablePanelGroup direction="vertical">
-                <ResizablePanel defaultSize={55} minSize={25}>
+                <ResizablePanel defaultSize={65} minSize={25}>
                   <div className="flex h-full flex-col">
                     <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 py-2">
                       <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
@@ -439,16 +473,13 @@ export default function Home() {
                         currentLine={currentStep?.lineNo ?? null}
                         highlightLines={touchedLines}
                         readOnly={isRunning}
+                        breakpoints={breakpoints}
+                        onToggleBreakpoint={handleToggleBreakpoint}
                       />
                     </div>
-                  </div>
-                </ResizablePanel>
-                {showInput && (
-                  <>
-                    <ResizableHandle className="bg-zinc-200" />
-                    <ResizablePanel defaultSize={15} minSize={8} maxSize={30}>
-                      <div className="flex h-full flex-col bg-white">
-                        <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 px-3 py-1.5">
+                    {showInput && (
+                      <div className="shrink-0 border-t border-zinc-200 bg-white" style={{ height: "120px" }}>
+                        <div className="flex items-center gap-2 px-3 py-1.5">
                           <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
                             Program Input
                           </span>
@@ -457,14 +488,14 @@ export default function Home() {
                         <textarea
                           value={programInput}
                           onChange={(e) => setProgramInput(e.target.value)}
-                          placeholder={"Enter input values here, one per line.\nExample:\n3\n5\n7"}
+                          placeholder={"Enter values, one per line. Example: 3, 5, 7"}
                           spellCheck={false}
-                          className="min-h-0 flex-1 resize-none border-none bg-white p-2 font-mono text-[12px] text-zinc-700 outline-none placeholder:text-zinc-300"
+                          className="h-[78px] w-full resize-none border-none bg-white px-3 pb-2 font-mono text-[12px] text-zinc-700 outline-none placeholder:text-zinc-300"
                         />
                       </div>
-                    </ResizablePanel>
-                  </>
-                )}
+                    )}
+                  </div>
+                </ResizablePanel>
                 <ResizableHandle className="bg-zinc-200" />
                 <ResizablePanel defaultSize={35} minSize={15}>
                   <PrintPanel
@@ -528,6 +559,8 @@ export default function Home() {
               inspectorTabs={inspectorTabs}
               programInput={programInput}
               setProgramInput={setProgramInput}
+              breakpoints={breakpoints}
+              onToggleBreakpoint={handleToggleBreakpoint}
             />
 
             {/* Step controls - fixed at bottom */}
@@ -557,6 +590,8 @@ function MobileTabs({
   inspectorTabs,
   programInput,
   setProgramInput,
+  breakpoints,
+  onToggleBreakpoint,
 }: {
   code: string;
   setCode: (c: string) => void;
@@ -572,6 +607,8 @@ function MobileTabs({
   inspectorTabs: React.ReactNode;
   programInput: string;
   setProgramInput: (v: string) => void;
+  breakpoints: number[];
+  onToggleBreakpoint: (line: number) => void;
 }) {
   const [mobileTab, setMobileTab] = useState("inspect");
   const [showInput, setShowInput] = useState(false);
@@ -633,6 +670,8 @@ function MobileTabs({
               currentLine={currentLine}
               highlightLines={touchedLines}
               readOnly={readOnly}
+              breakpoints={breakpoints}
+              onToggleBreakpoint={onToggleBreakpoint}
             />
           </div>
           {showInput && (

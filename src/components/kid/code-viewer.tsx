@@ -10,6 +10,8 @@ interface CodeViewerProps {
   currentLine?: number | null;
   readOnly?: boolean;
   highlightLines?: number[];
+  breakpoints?: number[];
+  onToggleBreakpoint?: (line: number) => void;
 }
 
 const LINE_HEIGHT = 22;
@@ -22,6 +24,8 @@ export function CodeViewer({
   currentLine,
   readOnly = false,
   highlightLines = [],
+  breakpoints = [],
+  onToggleBreakpoint,
 }: CodeViewerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const preRef = useRef<HTMLDivElement>(null);
@@ -61,26 +65,49 @@ export function CodeViewer({
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-white font-mono text-[13px] leading-[22px]">
-      {/* Line number gutter */}
+      {/* Line number gutter with breakpoint support */}
       <div
         ref={lineNumbersRef}
-        className="absolute left-0 top-0 z-30 select-none overflow-hidden border-r border-zinc-100 bg-white py-3 text-right"
+        className="absolute left-0 top-0 z-30 select-none overflow-hidden border-r border-zinc-100 bg-white py-3"
         style={{ width: "42px", height: "100%" }}
       >
         <div>
           {lines.map((_, i) => {
             const lineNo = i + 1;
             const isCurrent = lineNo === currentLine;
+            const hasBreakpoint = breakpoints.includes(lineNo);
             return (
               <div
                 key={i}
-                style={{ height: `${LINE_HEIGHT}px`, paddingRight: "12px" }}
-                className={
-                  "text-[12px] transition-colors " +
-                  (isCurrent ? "font-semibold text-zinc-900" : "text-zinc-300")
-                }
+                style={{ height: `${LINE_HEIGHT}px` }}
+                className="group relative flex items-center justify-end pr-2"
               >
-                {lineNo}
+                {/* Breakpoint dot - clickable */}
+                {onToggleBreakpoint && (
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onToggleBreakpoint(lineNo);
+                    }}
+                    className="absolute left-1 top-1/2 flex h-3.5 w-3.5 -translate-y-1/2 items-center justify-center rounded-full transition-all"
+                    title={hasBreakpoint ? "Remove breakpoint" : "Add breakpoint"}
+                  >
+                    {hasBreakpoint ? (
+                      <span className="h-3 w-3 rounded-full bg-red-500 shadow-sm ring-1 ring-red-300" />
+                    ) : (
+                      <span className="h-3 w-3 rounded-full bg-transparent opacity-0 ring-1 ring-zinc-300 transition-opacity group-hover:opacity-100 hover:bg-red-200 hover:ring-red-400" />
+                    )}
+                  </button>
+                )}
+                <span
+                  className={
+                    "text-[12px] transition-colors " +
+                    (isCurrent ? "font-semibold text-zinc-900" : "text-zinc-300")
+                  }
+                >
+                  {lineNo}
+                </span>
               </div>
             );
           })}
@@ -98,6 +125,7 @@ export function CodeViewer({
             const lineNo = i + 1;
             const isCurrent = lineNo === currentLine;
             const isTouched = highlightLines.includes(lineNo) && !isCurrent;
+            const hasBreakpoint = breakpoints.includes(lineNo);
             return (
               <div
                 key={i}
@@ -109,7 +137,11 @@ export function CodeViewer({
                       ? "bg-zinc-50/60"
                       : ""
                 }
-              />
+              >
+                {hasBreakpoint && (
+                  <div className="h-full w-0.5 bg-red-400/30" />
+                )}
+              </div>
             );
           })}
         </div>
