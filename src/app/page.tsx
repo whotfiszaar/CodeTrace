@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Play, Loader2, Box, Layers, Database, FileCode } from "lucide-react";
+import { Play, Loader2, Box, Layers, Database, FileCode, GitBranch, Search } from "lucide-react";
 import { CodeViewer } from "@/components/kid/code-viewer";
 import { StepControls } from "@/components/kid/step-controls";
 import { BoxesPanel } from "@/components/kid/boxes-panel";
@@ -23,9 +23,11 @@ import { CallsPanel } from "@/components/kid/calls-panel";
 import { TreasurePanel } from "@/components/kid/treasure-panel";
 import { PrintPanel } from "@/components/kid/print-panel";
 import { NarratorPanel } from "@/components/kid/narrator-panel";
-import { SAMPLE_CODES, DEFAULT_CODE } from "@/lib/sample-codes";
+import { FlowGraph } from "@/components/kid/flow-graph";
+import { SAMPLE_CODES, DEFAULT_CODE, CATEGORIES, DIFFICULTIES } from "@/lib/sample-codes";
 import { tracePythonCode, type TraceResult } from "@/lib/python-tracer";
 import { narrateStep } from "@/lib/narrator";
+import { useIsDesktop } from "@/hooks/use-media-query";
 
 export default function Home() {
   const [code, setCode] = useState<string>(DEFAULT_CODE);
@@ -33,13 +35,16 @@ export default function Home() {
   const [traceResult, setTraceResult] = useState<TraceResult | null>(null);
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [speed, setSpeed] = useState(2000); // ms per step (Normal = 2s)
+  const [speed, setSpeed] = useState(2000);
   const [isRunning, setIsRunning] = useState(false);
   const [pyodideLoading, setPyodideLoading] = useState(false);
   const [pyodideError, setPyodideError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("variables");
+  const [filterCategory, setFilterCategory] = useState("All");
+  const [filterDifficulty, setFilterDifficulty] = useState("All");
 
   const playIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const isDesktop = useIsDesktop();
 
   const touchedLines = useMemo(() => {
     if (!traceResult) return [];
@@ -70,6 +75,15 @@ export default function Home() {
     [currentStep, code],
   );
 
+  // Filter examples
+  const filteredExamples = useMemo(() => {
+    return SAMPLE_CODES.filter((ex) => {
+      if (filterCategory !== "All" && ex.category !== filterCategory) return false;
+      if (filterDifficulty !== "All" && ex.difficulty !== filterDifficulty) return false;
+      return true;
+    });
+  }, [filterCategory, filterDifficulty]);
+
   const handleRun = useCallback(async () => {
     setIsRunning(true);
     setPyodideError(null);
@@ -97,7 +111,6 @@ export default function Home() {
     setPyodideError(null);
   }, []);
 
-  // Play loop - speed is in ms per step
   useEffect(() => {
     if (!isPlaying || !traceResult) return;
     const total = traceResult.steps.length;
@@ -133,7 +146,6 @@ export default function Home() {
     }
   };
 
-  // Keyboard shortcuts
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -157,15 +169,102 @@ export default function Home() {
 
   const currentExample = SAMPLE_CODES.find((e) => e.id === selectedExample);
 
+  // Shared inspector tabs content
+  const inspectorTabs = (
+    <Tabs
+      value={activeTab}
+      onValueChange={setActiveTab}
+      className="flex min-h-0 flex-1 flex-col"
+    >
+      <TabsList className="mx-3 mt-2 grid h-9 shrink-0 grid-cols-4 gap-1 rounded-md border border-zinc-200 bg-zinc-50 p-1">
+        <TabsTrigger
+          value="variables"
+          className="gap-1 text-[11px] font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm sm:text-[12px]"
+        >
+          <Box className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Variables</span>
+        </TabsTrigger>
+        <TabsTrigger
+          value="calls"
+          className="gap-1 text-[11px] font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm sm:text-[12px]"
+        >
+          <Layers className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Stack</span>
+        </TabsTrigger>
+        <TabsTrigger
+          value="flow"
+          className="gap-1 text-[11px] font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm sm:text-[12px]"
+        >
+          <GitBranch className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Flow</span>
+        </TabsTrigger>
+        <TabsTrigger
+          value="data"
+          className="gap-1 text-[11px] font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm sm:text-[12px]"
+        >
+          <Database className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Data</span>
+        </TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="variables" className="mt-0 min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
+        <BoxesPanel step={currentStep} previousStep={previousStep} />
+      </TabsContent>
+      <TabsContent value="calls" className="mt-0 min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
+        <CallsPanel
+          step={currentStep}
+          steps={traceResult?.steps ?? []}
+          onJumpToStep={setCurrentStepIndex}
+        />
+      </TabsContent>
+      <TabsContent value="flow" className="mt-0 min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
+        <FlowGraph
+          steps={traceResult?.steps ?? []}
+          currentStepIndex={currentStepIndex}
+          code={code}
+          onJumpToStep={setCurrentStepIndex}
+        />
+      </TabsContent>
+      <TabsContent value="data" className="mt-0 min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
+        <TreasurePanel step={currentStep} previousStep={previousStep} />
+      </TabsContent>
+    </Tabs>
+  );
+
+  // Step controls shared
+  const stepControls = traceResult ? (
+    <StepControls
+      stepIndex={currentStepIndex}
+      totalSteps={traceResult.steps.length}
+      isPlaying={isPlaying}
+      speed={speed}
+      onPlay={() => {
+        if (currentStepIndex >= traceResult.steps.length - 1) {
+          setCurrentStepIndex(0);
+        }
+        setIsPlaying(true);
+      }}
+      onPause={() => setIsPlaying(false)}
+      onStepForward={() =>
+        setCurrentStepIndex((i) => Math.min(i + 1, traceResult.steps.length - 1))
+      }
+      onStepBackward={() => setCurrentStepIndex((i) => Math.max(i - 1, 0))}
+      onJumpToStart={() => setCurrentStepIndex(0)}
+      onJumpToEnd={() => setCurrentStepIndex(traceResult.steps.length - 1)}
+      onSpeedChange={setSpeed}
+      onReset={handleReset}
+    />
+  ) : (
+    <div className="flex items-center justify-center py-1 text-[11px] text-zinc-400 sm:text-[12px]">
+      Press Run to start. Arrow keys to step, space to play/pause.
+    </div>
+  );
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       {/* Header */}
-      <header className="flex shrink-0 items-center gap-4 border-b border-zinc-200 bg-white px-4 py-2.5">
+      <header className="flex shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 py-2 sm:px-4 sm:py-2.5">
         <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900">
             <FileCode className="h-4 w-4 text-white" />
           </div>
-          <span className="text-[15px] font-semibold tracking-tight text-zinc-900">
+          <span className="text-[14px] font-semibold tracking-tight text-zinc-900 sm:text-[15px]">
             CodeTrace
           </span>
         </div>
@@ -182,21 +281,62 @@ export default function Home() {
           </div>
         )}
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          {/* Filters - hidden on very small screens */}
+          <Select value={filterCategory} onValueChange={setFilterCategory}>
+            <SelectTrigger className="hidden h-8 w-[110px] border-zinc-200 bg-white text-[11px] text-zinc-600 hover:bg-zinc-50 md:flex">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="max-h-60 border-zinc-200 bg-white">
+              {CATEGORIES.map((cat) => (
+                <SelectItem key={cat} value={cat} className="text-[12px]">
+                  {cat}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={filterDifficulty} onValueChange={setFilterDifficulty}>
+            <SelectTrigger className="hidden h-8 w-[100px] border-zinc-200 bg-white text-[11px] text-zinc-600 hover:bg-zinc-50 md:flex">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="max-h-60 border-zinc-200 bg-white">
+              {DIFFICULTIES.map((diff) => (
+                <SelectItem key={diff} value={diff} className="text-[12px]">
+                  {diff}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
           <Select value={selectedExample} onValueChange={handleSelectExample}>
-            <SelectTrigger className="h-8 w-[240px] border-zinc-200 bg-white font-mono text-[12px] text-zinc-700 hover:bg-zinc-50">
+            <SelectTrigger className="h-8 w-[140px] border-zinc-200 bg-white font-mono text-[11px] text-zinc-700 hover:bg-zinc-50 sm:w-[200px] sm:text-[12px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="max-h-80 border-zinc-200 bg-white">
-              {SAMPLE_CODES.map((ex) => (
+              {filteredExamples.map((ex) => (
                 <SelectItem
                   key={ex.id}
                   value={ex.id}
-                  className="font-mono text-[12px] focus:bg-zinc-50"
+                  className="font-mono text-[11px] focus:bg-zinc-50 sm:text-[12px]"
                 >
-                  <span>{ex.title}</span>
+                  <span className="flex items-center gap-2">
+                    <span className={
+                      ex.difficulty === "Easy" ? "text-emerald-600" :
+                      ex.difficulty === "Medium" ? "text-amber-600" :
+                      "text-red-600"
+                    }>
+                      {ex.difficulty[0]}
+                    </span>
+                    <span>{ex.title}</span>
+                  </span>
                 </SelectItem>
               ))}
+              {filteredExamples.length === 0 && (
+                <div className="px-2 py-4 text-center text-[12px] text-zinc-400">
+                  No examples match filters
+                </div>
+              )}
             </SelectContent>
           </Select>
 
@@ -208,7 +348,7 @@ export default function Home() {
             {isRunning ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                {pyodideLoading ? "Loading..." : "Running..."}
+                <span className="hidden sm:inline">{pyodideLoading ? "Loading..." : "Running..."}</span>
               </>
             ) : (
               <>
@@ -236,142 +376,212 @@ export default function Home() {
       {/* Example description */}
       {currentExample && !traceResult && !isRunning && (
         <div className="shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-1.5 text-[12px] text-zinc-500">
+          <span className={
+            currentExample.difficulty === "Easy" ? "text-emerald-600" :
+            currentExample.difficulty === "Medium" ? "text-amber-600" :
+            "text-red-600"
+          }>
+            {currentExample.difficulty}
+          </span>
+          {" · "}
+          {currentExample.category}
+          {" · "}
           {currentExample.description}
         </div>
       )}
 
-      {/* Main content */}
+      {/* Main content - responsive */}
       <main className="min-h-0 flex-1">
-        <ResizablePanelGroup direction="horizontal" className="h-full">
-          {/* Left: code + output */}
-          <ResizablePanel defaultSize={50} minSize={30}>
-            <ResizablePanelGroup direction="vertical">
-              <ResizablePanel defaultSize={65} minSize={30}>
-                <div className="flex h-full flex-col">
-                  <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 py-2">
-                    <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                      Source
-                    </span>
-                    <span className="ml-auto font-mono text-[10px] text-zinc-400">
-                      {code.split("\n").length} lines
-                    </span>
+        {isDesktop ? (
+          /* Desktop: resizable side-by-side */
+          <ResizablePanelGroup direction="horizontal" className="h-full">
+            <ResizablePanel defaultSize={50} minSize={30}>
+              <ResizablePanelGroup direction="vertical">
+                <ResizablePanel defaultSize={65} minSize={30}>
+                  <div className="flex h-full flex-col">
+                    <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 py-2">
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                        Source
+                      </span>
+                      <span className="ml-auto font-mono text-[10px] text-zinc-400">
+                        {code.split("\n").length} lines
+                      </span>
+                    </div>
+                    <div className="min-h-0 flex-1">
+                      <CodeViewer
+                        code={code}
+                        onChange={setCode}
+                        currentLine={currentStep?.lineNo ?? null}
+                        highlightLines={touchedLines}
+                        readOnly={isRunning}
+                      />
+                    </div>
                   </div>
-                  <div className="min-h-0 flex-1">
-                    <CodeViewer
-                      code={code}
-                      onChange={setCode}
-                      currentLine={currentStep?.lineNo ?? null}
-                      highlightLines={touchedLines}
-                      readOnly={isRunning}
-                    />
-                  </div>
-                </div>
-              </ResizablePanel>
-              <ResizableHandle className="bg-zinc-200" />
-              <ResizablePanel defaultSize={35} minSize={15}>
-                <PrintPanel
-                  stdout={accumulatedStdout}
-                  hasError={!!traceResult?.error}
-                  errorMessage={traceResult?.error}
-                  errorTraceback={traceResult?.errorTraceback}
-                  errorStep={
-                    traceResult?.errorStep != null
-                      ? traceResult.steps[traceResult.errorStep]?.lineNo ?? null
-                      : null
-                  }
-                />
-              </ResizablePanel>
-            </ResizablePanelGroup>
-          </ResizablePanel>
-
-          <ResizableHandle className="bg-zinc-200" />
-
-          {/* Right: narrator + tabs + controls */}
-          <ResizablePanel defaultSize={50} minSize={30}>
-            <div className="flex h-full flex-col">
-              {/* Narrator */}
-              <NarratorPanel
-                narration={narration}
-                stepNumber={traceResult ? currentStepIndex : null}
-                totalSteps={traceResult?.steps.length ?? null}
-              />
-
-              {/* Tabs */}
-              <Tabs
-                value={activeTab}
-                onValueChange={setActiveTab}
-                className="flex min-h-0 flex-1 flex-col"
-              >
-                <TabsList className="mx-3 mt-2 grid h-9 shrink-0 grid-cols-3 gap-1 rounded-md border border-zinc-200 bg-zinc-50 p-1">
-                  <TabsTrigger
-                    value="variables"
-                    className="gap-1.5 text-[12px] font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm"
-                  >
-                    <Box className="h-3.5 w-3.5" /> Variables
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="calls"
-                    className="gap-1.5 text-[12px] font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm"
-                  >
-                    <Layers className="h-3.5 w-3.5" /> Call Stack
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="data"
-                    className="gap-1.5 text-[12px] font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm"
-                  >
-                    <Database className="h-3.5 w-3.5" /> Data
-                  </TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="variables" className="mt-0 min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
-                  <BoxesPanel step={currentStep} previousStep={previousStep} />
-                </TabsContent>
-                <TabsContent value="calls" className="mt-0 min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
-                  <CallsPanel
-                    step={currentStep}
-                    steps={traceResult?.steps ?? []}
-                    onJumpToStep={setCurrentStepIndex}
-                  />
-                </TabsContent>
-                <TabsContent value="data" className="mt-0 min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
-                  <TreasurePanel step={currentStep} previousStep={previousStep} />
-                </TabsContent>
-              </Tabs>
-
-              {/* Step controls */}
-              <div className="shrink-0 border-t border-zinc-200 bg-white px-3 py-2.5">
-                {traceResult ? (
-                  <StepControls
-                    stepIndex={currentStepIndex}
-                    totalSteps={traceResult.steps.length}
-                    isPlaying={isPlaying}
-                    speed={speed}
-                    onPlay={() => {
-                      if (currentStepIndex >= traceResult.steps.length - 1) {
-                        setCurrentStepIndex(0);
-                      }
-                      setIsPlaying(true);
-                    }}
-                    onPause={() => setIsPlaying(false)}
-                    onStepForward={() =>
-                      setCurrentStepIndex((i) => Math.min(i + 1, traceResult.steps.length - 1))
+                </ResizablePanel>
+                <ResizableHandle className="bg-zinc-200" />
+                <ResizablePanel defaultSize={35} minSize={15}>
+                  <PrintPanel
+                    stdout={accumulatedStdout}
+                    hasError={!!traceResult?.error}
+                    errorMessage={traceResult?.error}
+                    errorTraceback={traceResult?.errorTraceback}
+                    errorStep={
+                      traceResult?.errorStep != null
+                        ? traceResult.steps[traceResult.errorStep]?.lineNo ?? null
+                        : null
                     }
-                    onStepBackward={() => setCurrentStepIndex((i) => Math.max(i - 1, 0))}
-                    onJumpToStart={() => setCurrentStepIndex(0)}
-                    onJumpToEnd={() => setCurrentStepIndex(traceResult.steps.length - 1)}
-                    onSpeedChange={setSpeed}
-                    onReset={handleReset}
                   />
-                ) : (
-                  <div className="flex items-center justify-center py-1 text-[12px] text-zinc-400">
-                    Press Run to start tracing. Use arrow keys to step, space to play/pause.
-                  </div>
-                )}
+                </ResizablePanel>
+              </ResizablePanelGroup>
+            </ResizablePanel>
+
+            <ResizableHandle className="bg-zinc-200" />
+
+            <ResizablePanel defaultSize={50} minSize={30}>
+              <div className="flex h-full flex-col">
+                <NarratorPanel
+                  narration={narration}
+                  stepNumber={traceResult ? currentStepIndex : null}
+                  totalSteps={traceResult?.steps.length ?? null}
+                />
+                {inspectorTabs}
+                <div className="shrink-0 border-t border-zinc-200 bg-white px-3 py-2.5">
+                  {stepControls}
+                </div>
               </div>
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        ) : (
+          /* Mobile/Tablet: stacked with tabbed panels */
+          <div className="flex h-full flex-col">
+            {/* Narrator - always visible */}
+            <NarratorPanel
+              narration={narration}
+              stepNumber={traceResult ? currentStepIndex : null}
+              totalSteps={traceResult?.steps.length ?? null}
+            />
+
+            {/* Mobile tab switcher: Code | Inspect | Output */}
+            <MobileTabs
+              code={code}
+              setCode={setCode}
+              currentLine={currentStep?.lineNo ?? null}
+              touchedLines={touchedLines}
+              readOnly={isRunning}
+              isRunning={isRunning}
+              stdout={accumulatedStdout}
+              hasError={!!traceResult?.error}
+              errorMessage={traceResult?.error}
+              errorTraceback={traceResult?.errorTraceback}
+              errorStep={
+                traceResult?.errorStep != null
+                  ? traceResult.steps[traceResult.errorStep]?.lineNo ?? null
+                  : null
+              }
+              inspectorTabs={inspectorTabs}
+            />
+
+            {/* Step controls - fixed at bottom */}
+            <div className="shrink-0 border-t border-zinc-200 bg-white px-2 py-2 sm:px-3 sm:py-2.5">
+              {stepControls}
             </div>
-          </ResizablePanel>
-        </ResizablePanelGroup>
+          </div>
+        )}
       </main>
     </div>
+  );
+}
+
+// Mobile tab component: Code / Inspect / Output
+function MobileTabs({
+  code,
+  setCode,
+  currentLine,
+  touchedLines,
+  readOnly,
+  isRunning,
+  stdout,
+  hasError,
+  errorMessage,
+  errorTraceback,
+  errorStep,
+  inspectorTabs,
+}: {
+  code: string;
+  setCode: (c: string) => void;
+  currentLine: number | null;
+  touchedLines: number[];
+  readOnly: boolean;
+  isRunning: boolean;
+  stdout: string;
+  hasError: boolean;
+  errorMessage?: string;
+  errorTraceback?: string;
+  errorStep?: number | null;
+  inspectorTabs: React.ReactNode;
+}) {
+  const [mobileTab, setMobileTab] = useState("inspect");
+
+  return (
+    <Tabs value={mobileTab} onValueChange={setMobileTab} className="flex min-h-0 flex-1 flex-col">
+      <TabsList className="mx-2 mt-2 grid h-9 shrink-0 grid-cols-3 gap-1 rounded-md border border-zinc-200 bg-zinc-50 p-1">
+        <TabsTrigger
+          value="code"
+          className="gap-1 text-[12px] font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm"
+        >
+          <FileCode className="h-3.5 w-3.5" /> Code
+        </TabsTrigger>
+        <TabsTrigger
+          value="inspect"
+          className="gap-1 text-[12px] font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm"
+        >
+          <Search className="h-3.5 w-3.5" /> Inspect
+        </TabsTrigger>
+        <TabsTrigger
+          value="output"
+          className="gap-1 text-[12px] font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm"
+        >
+          <Box className="h-3.5 w-3.5" /> Output
+        </TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="code" className="mt-0 min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
+        <div className="flex h-full flex-col">
+          <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 py-2">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+              Source
+            </span>
+            <span className="ml-auto font-mono text-[10px] text-zinc-400">
+              {code.split("\n").length} lines
+            </span>
+          </div>
+          <div className="min-h-0 flex-1">
+            <CodeViewer
+              code={code}
+              onChange={setCode}
+              currentLine={currentLine}
+              highlightLines={touchedLines}
+              readOnly={readOnly}
+            />
+          </div>
+        </div>
+      </TabsContent>
+
+      <TabsContent value="inspect" className="mt-0 min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
+        <div className="flex h-full flex-col">
+          {inspectorTabs}
+        </div>
+      </TabsContent>
+
+      <TabsContent value="output" className="mt-0 min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
+        <PrintPanel
+          stdout={stdout}
+          hasError={hasError}
+          errorMessage={errorMessage}
+          errorTraceback={errorTraceback}
+          errorStep={errorStep}
+        />
+      </TabsContent>
+    </Tabs>
   );
 }

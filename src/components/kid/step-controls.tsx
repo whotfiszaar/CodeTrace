@@ -27,11 +27,13 @@ interface StepControlsProps {
 }
 
 // Speed presets: milliseconds per step
-// Slow = 1 step per 3 seconds, Normal = 1 step per 2 seconds, Fast = 1 step per 1 second
+// 1x = 3s/step, 2x = 2s/step, 3x = 1s/step, 4x = 0.5s/step, 5x = 0.2s/step
 const SPEED_PRESETS = [
   { label: "1x", value: 3000, name: "Slow" },
   { label: "2x", value: 2000, name: "Normal" },
   { label: "3x", value: 1000, name: "Fast" },
+  { label: "4x", value: 500, name: "Faster" },
+  { label: "5x", value: 200, name: "Turbo" },
 ];
 
 export function StepControls({

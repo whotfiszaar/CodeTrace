@@ -1,0 +1,18 @@
+{
+  "name": "CodeTrace - Python Code Visualizer",
+  "short_name": "CodeTrace",
+  "description": "See your Python code run step by step. Inspect variables, trace the call stack, and understand how your program works.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fafafa",
+  "theme_color": "#1a1a1a",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
