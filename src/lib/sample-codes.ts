@@ -97,9 +97,8 @@ print("After:", a, b)`,
     title: "User Input",
     difficulty: "Easy",
     category: "Basics",
-    description: "Use input() to get data from the user. Type your input values in the Program Input box below the code, one per line.",
+    description: "Use input() to get data from the user. The input fields appear automatically in the output panel.",
     code: `# input() reads what the user types
-# Enter values in the Program Input box, one per line
 name = input("What is your name? ")
 age = int(input("How old are you? "))
 
@@ -111,7 +110,7 @@ print("Next year you will be " + str(age + 1))`,
     title: "Number Guessing Game",
     difficulty: "Medium",
     category: "Control Flow",
-    description: "A while loop with input(). Enter your guesses in the Program Input box (try: 3, 5, 7).",
+    description: "A while loop with input(). Enter your guesses separated by commas (try: 3, 5, 7).",
     code: `# Guess the secret number
 secret = 7
 print("I am thinking of a number between 1 and 10.")

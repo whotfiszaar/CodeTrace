@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Play, Loader2, Box, Layers, Database, FileCode, GitBranch, Search, Terminal } from "lucide-react";
+import type { InputRequirement } from "@/lib/input-analyzer";
 import { CodeViewer } from "@/components/kid/code-viewer";
 import { StepControls } from "@/components/kid/step-controls";
 import { BoxesPanel } from "@/components/kid/boxes-panel";
@@ -27,6 +28,7 @@ import { FlowGraph } from "@/components/kid/flow-graph";
 import { SAMPLE_CODES, DEFAULT_CODE, CATEGORIES, DIFFICULTIES } from "@/lib/sample-codes";
 import { tracePythonCode, type TraceResult } from "@/lib/python-tracer";
 import { narrateStep } from "@/lib/narrator";
+import { analyzeInputs } from "@/lib/input-analyzer";
 import { useIsDesktop } from "@/hooks/use-media-query";
 
 export default function Home() {
@@ -42,12 +44,30 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState("variables");
   const [filterCategory, setFilterCategory] = useState("All");
   const [filterDifficulty, setFilterDifficulty] = useState("All");
-  const [programInput, setProgramInput] = useState<string>("");
-  const [showInput, setShowInput] = useState<boolean>(false);
   const [breakpoints, setBreakpoints] = useState<number[]>([]);
+  const [inputValues, setInputValues] = useState<string[]>([]);
 
   const playIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isDesktop = useIsDesktop();
+
+  // Dynamically analyze code for input() requirements
+  const inputRequirements = useMemo(() => analyzeInputs(code), [code]);
+
+  // Update inputValues array when inputRequirements change
+  useEffect(() => {
+    setInputValues((prev) => {
+      const newValues = inputRequirements.map((_, idx) => prev[idx] || "");
+      return newValues;
+    });
+  }, [inputRequirements]);
+
+  const handleInputChange = useCallback((index: number, value: string) => {
+    setInputValues((prev) => {
+      const next = [...prev];
+      next[index] = value;
+      return next;
+    });
+  }, []);
 
   const touchedLines = useMemo(() => {
     if (!traceResult) return [];
@@ -92,12 +112,19 @@ export default function Home() {
     setPyodideError(null);
     setPyodideLoading(true);
     try {
-      // Parse input values - split by newlines, trim, filter empty
-      const inputLines = programInput
-        .split("\n")
-        .map((l) => l.trim())
-        .filter((l) => l.length > 0);
-      const result = await tracePythonCode(code, inputLines);
+      // Parse input values - for inputs in loops, split by commas
+      const inputs: string[] = [];
+      inputRequirements.forEach((req, idx) => {
+        const rawValue = inputValues[idx] || "";
+        if (req.inLoop) {
+          // Split comma-separated values for loop inputs
+          const parts = rawValue.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
+          inputs.push(...parts);
+        } else {
+          inputs.push(rawValue);
+        }
+      });
+      const result = await tracePythonCode(code, inputs);
       setTraceResult(result);
       setCurrentStepIndex(0);
       setIsPlaying(false);
@@ -110,7 +137,7 @@ export default function Home() {
       setIsRunning(false);
       setPyodideLoading(false);
     }
-  }, [code, programInput]);
+  }, [code, inputValues, inputRequirements]);
 
   const handleReset = useCallback(() => {
     setTraceResult(null);
@@ -444,25 +471,13 @@ export default function Home() {
                       <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
                         Source
                       </span>
-                      <button
-                        onClick={() => setShowInput(!showInput)}
-                        className={
-                          "ml-auto flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium transition-colors " +
-                          (showInput || programInput.trim()
-                            ? "bg-blue-50 text-blue-600"
-                            : "text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600")
-                        }
-                        title="Program Input - provide values for input() calls"
-                      >
-                        <Terminal className="h-3 w-3" />
-                        Input
-                        {programInput.trim() && (
-                          <span className="ml-0.5 rounded bg-blue-200 px-1 text-[9px] text-blue-700">
-                            {programInput.trim().split("\n").filter((l) => l.trim()).length}
-                          </span>
-                        )}
-                      </button>
-                      <span className="font-mono text-[10px] text-zinc-400">
+                      {inputRequirements.length > 0 && (
+                        <span className="ml-auto flex items-center gap-1 rounded bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-600">
+                          <Terminal className="h-3 w-3" />
+                          {inputRequirements.length} input{inputRequirements.length > 1 ? "s" : ""} needed
+                        </span>
+                      )}
+                      <span className="ml-auto font-mono text-[10px] text-zinc-400">
                         {code.split("\n").length} lines
                       </span>
                     </div>
@@ -477,23 +492,6 @@ export default function Home() {
                         onToggleBreakpoint={handleToggleBreakpoint}
                       />
                     </div>
-                    {showInput && (
-                      <div className="shrink-0 border-t border-zinc-200 bg-white" style={{ height: "120px" }}>
-                        <div className="flex items-center gap-2 px-3 py-1.5">
-                          <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
-                            Program Input
-                          </span>
-                          <span className="text-[10px] text-zinc-300">one value per line</span>
-                        </div>
-                        <textarea
-                          value={programInput}
-                          onChange={(e) => setProgramInput(e.target.value)}
-                          placeholder={"Enter values, one per line. Example: 3, 5, 7"}
-                          spellCheck={false}
-                          className="h-[78px] w-full resize-none border-none bg-white px-3 pb-2 font-mono text-[12px] text-zinc-700 outline-none placeholder:text-zinc-300"
-                        />
-                      </div>
-                    )}
                   </div>
                 </ResizablePanel>
                 <ResizableHandle className="bg-zinc-200" />
@@ -508,6 +506,10 @@ export default function Home() {
                         ? traceResult.steps[traceResult.errorStep]?.lineNo ?? null
                         : null
                     }
+                    inputRequirements={inputRequirements}
+                    inputValues={inputValues}
+                    onInputChange={handleInputChange}
+                    hasRun={!!traceResult}
                   />
                 </ResizablePanel>
               </ResizablePanelGroup>
@@ -557,8 +559,10 @@ export default function Home() {
                   : null
               }
               inspectorTabs={inspectorTabs}
-              programInput={programInput}
-              setProgramInput={setProgramInput}
+              inputRequirements={inputRequirements}
+              inputValues={inputValues}
+              onInputChange={handleInputChange}
+              hasRun={!!traceResult}
               breakpoints={breakpoints}
               onToggleBreakpoint={handleToggleBreakpoint}
             />
@@ -588,8 +592,10 @@ function MobileTabs({
   errorTraceback,
   errorStep,
   inspectorTabs,
-  programInput,
-  setProgramInput,
+  inputRequirements,
+  inputValues,
+  onInputChange,
+  hasRun,
   breakpoints,
   onToggleBreakpoint,
 }: {
@@ -605,13 +611,14 @@ function MobileTabs({
   errorTraceback?: string;
   errorStep?: number | null;
   inspectorTabs: React.ReactNode;
-  programInput: string;
-  setProgramInput: (v: string) => void;
+  inputRequirements: InputRequirement[];
+  inputValues: string[];
+  onInputChange: (index: number, value: string) => void;
+  hasRun: boolean;
   breakpoints: number[];
   onToggleBreakpoint: (line: number) => void;
 }) {
   const [mobileTab, setMobileTab] = useState("inspect");
-  const [showInput, setShowInput] = useState(false);
 
   return (
     <Tabs value={mobileTab} onValueChange={setMobileTab} className="flex min-h-0 flex-1 flex-col">
@@ -642,24 +649,13 @@ function MobileTabs({
             <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
               Source
             </span>
-            <button
-              onClick={() => setShowInput(!showInput)}
-              className={
-                "ml-auto flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium transition-colors " +
-                (showInput || programInput.trim()
-                  ? "bg-blue-50 text-blue-600"
-                  : "text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600")
-              }
-            >
-              <Terminal className="h-3 w-3" />
-              Input
-              {programInput.trim() && (
-                <span className="ml-0.5 rounded bg-blue-200 px-1 text-[9px] text-blue-700">
-                  {programInput.trim().split("\n").filter((l) => l.trim()).length}
-                </span>
-              )}
-            </button>
-            <span className="font-mono text-[10px] text-zinc-400">
+            {inputRequirements.length > 0 && (
+              <span className="ml-auto flex items-center gap-1 rounded bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-600">
+                <Terminal className="h-3 w-3" />
+                {inputRequirements.length} input{inputRequirements.length > 1 ? "s" : ""} needed
+              </span>
+            )}
+            <span className="ml-auto font-mono text-[10px] text-zinc-400">
               {code.split("\n").length} lines
             </span>
           </div>
@@ -674,23 +670,6 @@ function MobileTabs({
               onToggleBreakpoint={onToggleBreakpoint}
             />
           </div>
-          {showInput && (
-            <div className="shrink-0 border-t border-zinc-200 bg-white" style={{ height: "120px" }}>
-              <div className="flex items-center gap-2 px-3 py-1.5 border-b border-zinc-100">
-                <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
-                  Program Input
-                </span>
-                <span className="text-[10px] text-zinc-300">one per line</span>
-              </div>
-              <textarea
-                value={programInput}
-                onChange={(e) => setProgramInput(e.target.value)}
-                placeholder={"Enter values, one per line\nExample:\n3\n5\n7"}
-                spellCheck={false}
-                className="h-[80px] w-full resize-none border-none bg-white p-2 font-mono text-[12px] text-zinc-700 outline-none placeholder:text-zinc-300"
-              />
-            </div>
-          )}
         </div>
       </TabsContent>
 
@@ -707,6 +686,10 @@ function MobileTabs({
           errorMessage={errorMessage}
           errorTraceback={errorTraceback}
           errorStep={errorStep}
+          inputRequirements={inputRequirements}
+          inputValues={inputValues}
+          onInputChange={onInputChange}
+          hasRun={hasRun}
         />
       </TabsContent>
     </Tabs>
