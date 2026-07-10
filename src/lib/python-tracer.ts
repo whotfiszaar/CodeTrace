@@ -129,10 +129,11 @@ def trace_code(source_code, input_values=None):
             val = input_queue[input_index[0]]
             input_index[0] += 1
             # Echo the "typed" value so it appears in output like a real terminal
-            stdout_buffer.write(str(val) + "\\n")
+            # Use chr(10) for newline to avoid escaping issues
+            stdout_buffer.write(str(val) + chr(10))
             return str(val)
         # No more input values - return empty string to avoid infinite loops
-        stdout_buffer.write("\\n")
+        stdout_buffer.write(chr(10))
         return ""
 
     def emit(event, frame, arg):

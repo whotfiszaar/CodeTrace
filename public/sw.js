@@ -1,7 +1,7 @@
 // CodeTrace Service Worker
 // Caches the app shell for offline use. Pyodide loads from CDN.
 
-const CACHE_NAME = "codetrace-v1";
+const CACHE_NAME = "codetrace-v2";
 const APP_SHELL = [
   "/",
   "/manifest.json",
@@ -40,31 +40,18 @@ self.addEventListener("fetch", (event) => {
   // Skip API routes
   if (url.pathname.startsWith("/api/")) return;
 
-  // Network-first for navigation requests, fall back to cache
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          return response;
-        })
-        .catch(() => caches.match(request).then((r) => r || caches.match("/")))
-    );
-    return;
-  }
-
-  // Cache-first for static assets
+  // Network-first for ALL requests (navigation + static assets)
+  // This ensures users always get the latest code
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
+    fetch(request)
+      .then((response) => {
+        // Only cache successful responses
         if (response.status === 200) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
         }
         return response;
-      });
-    })
+      })
+      .catch(() => caches.match(request).then((r) => r || caches.match("/")))
   );
 });
