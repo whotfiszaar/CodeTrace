@@ -108,6 +108,15 @@
   background: oklch(0.75 0.005 240);
 }
 
+/* Invisible scrollbar for code editor - scrolls work but scrollbar is hidden */
+.codetrace-invisible-scroll {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+.codetrace-invisible-scroll::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}
+
 /* Subtle fade-in for step changes */
 @keyframes fade-in {
   from { opacity: 0; transform: translateY(4px); }

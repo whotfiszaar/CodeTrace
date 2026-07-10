@@ -20,6 +20,7 @@ interface OutputPanelProps {
   onRemoveInputValue: (reqIndex: number, valueIndex: number) => void;
   hasRun: boolean;
   suggestedValues?: string[] | null;
+  lastRunInputs?: string[];
 }
 
 export function PrintPanel({
@@ -35,6 +36,7 @@ export function PrintPanel({
   onRemoveInputValue,
   hasRun,
   suggestedValues,
+  lastRunInputs = [],
 }: OutputPanelProps) {
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -165,22 +167,32 @@ export function PrintPanel({
           )}
         </AnimatePresence>
 
-        {/* Input echo - shows what was entered after running */}
-        {hasRun && inputRequirements.length > 0 && (
+        {/* Input echo - shows what was used for the last run (from snapshot) */}
+        {hasRun && inputRequirements.length > 0 && lastRunInputs.length > 0 && (
           <div className="border-b border-zinc-100 bg-zinc-50/30 px-3 py-2">
             <div className="mb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-400">
               Inputs Used
             </div>
             <div className="space-y-0.5">
               {inputRequirements.map((req, reqIdx) => {
-                const values = inputValues[reqIdx] || [];
-                const nonEmpty = values.filter((v) => v.trim());
+                // For non-loop: one value per requirement
+                // For loop: all remaining values belong to this requirement
+                // We reconstruct from the flat lastRunInputs array
+                let displayValue: string;
+                if (req.inLoop) {
+                  // Show all values that belong to this loop input
+                  // This is approximate - we show all remaining inputs for the last loop input
+                  const values = lastRunInputs.filter((v) => v.trim());
+                  displayValue = values.join(", ") || "(empty)";
+                } else {
+                  displayValue = lastRunInputs[reqIdx] || "(empty)";
+                }
                 return (
                   <div key={req.id} className="flex items-start gap-2 font-mono text-[11px]">
                     <span className="text-zinc-400">{req.prompt}</span>
                     <span className="text-zinc-300">→</span>
                     <span className="font-medium text-blue-600">
-                      {nonEmpty.length > 0 ? nonEmpty.join(", ") : "(empty)"}
+                      {displayValue}
                     </span>
                   </div>
                 );

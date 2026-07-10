@@ -17,6 +17,8 @@ interface CodeViewerProps {
 const LINE_HEIGHT = 22;
 const PAD_TOP = 12;
 const PAD_LEFT = 16;
+const PAD_RIGHT = 16;
+const PAD_BOTTOM = 200;
 
 export function CodeViewer({
   code,
@@ -28,27 +30,29 @@ export function CodeViewer({
   onToggleBreakpoint,
 }: CodeViewerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const preRef = useRef<HTMLDivElement>(null);
   const lineNumbersInnerRef = useRef<HTMLDivElement>(null);
   const highlightInnerRef = useRef<HTMLDivElement>(null);
+  const codeInnerRef = useRef<HTMLDivElement>(null);
 
   const lines = useMemo(() => code.split("\n"), [code]);
 
-  // Sync all layers to the textarea's scroll position
+  // Sync all layers to the textarea's scroll position using transforms.
+  // Only the textarea is scrollable; all other layers are overflow-hidden
+  // and moved via CSS transform for perfect, lag-free sync.
   const handleScroll = () => {
     const ta = textareaRef.current;
     if (!ta) return;
     const { scrollTop, scrollLeft } = ta;
-    // Use transform for smooth sync on overflow-hidden containers
+    const ty = -scrollTop;
+    const tx = -scrollLeft;
     if (lineNumbersInnerRef.current) {
-      lineNumbersInnerRef.current.style.transform = `translateY(${-scrollTop}px)`;
+      lineNumbersInnerRef.current.style.transform = `translateY(${ty}px)`;
     }
     if (highlightInnerRef.current) {
-      highlightInnerRef.current.style.transform = `translate(${-scrollLeft}px, ${-scrollTop}px)`;
+      highlightInnerRef.current.style.transform = `translate(${tx}px, ${ty}px)`;
     }
-    if (preRef.current) {
-      preRef.current.scrollTop = scrollTop;
-      preRef.current.scrollLeft = scrollLeft;
+    if (codeInnerRef.current) {
+      codeInnerRef.current.style.transform = `translate(${tx}px, ${ty}px)`;
     }
   };
 
@@ -70,7 +74,7 @@ export function CodeViewer({
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-white font-mono text-[13px] leading-[22px]">
-      {/* Line number gutter - overflow hidden, inner content translated */}
+      {/* Line number gutter - overflow hidden, inner content translated vertically */}
       <div
         className="absolute left-0 top-0 z-30 select-none overflow-hidden border-r border-zinc-100 bg-white"
         style={{ width: "48px", height: "100%" }}
@@ -119,12 +123,12 @@ export function CodeViewer({
         </div>
       </div>
 
-      {/* Highlight overlay - overflow hidden, inner content translated */}
+      {/* Highlight overlay - overflow hidden, inner content translated both axes */}
       <div
         className="absolute top-0 z-10 overflow-hidden"
         style={{ left: "48px", right: 0, height: "100%" }}
       >
-        <div ref={highlightInnerRef} style={{ paddingTop: PAD_TOP, paddingLeft: PAD_LEFT, paddingBottom: 200, willChange: "transform" }}>
+        <div ref={highlightInnerRef} style={{ paddingTop: PAD_TOP, paddingLeft: PAD_LEFT, paddingBottom: PAD_BOTTOM, willChange: "transform" }}>
           {lines.map((lineText, i) => {
             const lineNo = i + 1;
             const isCurrent = lineNo === currentLine;
@@ -151,14 +155,13 @@ export function CodeViewer({
         </div>
       </div>
 
-      {/* Syntax-highlighted code - scrolls with textarea */}
+      {/* Syntax-highlighted code - overflow HIDDEN, inner content translated both axes */}
       <div
-        ref={preRef}
-        className="absolute top-0 z-20 overflow-auto"
+        className="absolute top-0 z-20 overflow-hidden"
         style={{ left: "48px", right: 0, height: "100%" }}
         aria-hidden
       >
-        <div style={{ paddingTop: PAD_TOP, paddingLeft: PAD_LEFT, paddingBottom: 200, paddingRight: 16 }}>
+        <div ref={codeInnerRef} style={{ paddingTop: PAD_TOP, paddingLeft: PAD_LEFT, paddingBottom: PAD_BOTTOM, paddingRight: PAD_RIGHT, willChange: "transform" }}>
           <SyntaxHighlighter
             language="python"
             style={oneLight}
@@ -182,7 +185,7 @@ export function CodeViewer({
         </div>
       </div>
 
-      {/* Editable textarea overlay - drives the scroll */}
+      {/* Editable textarea - the ONLY scrollable element, with invisible scrollbar */}
       <textarea
         ref={textareaRef}
         value={code}
@@ -190,15 +193,15 @@ export function CodeViewer({
         onScroll={handleScroll}
         readOnly={readOnly}
         spellCheck={false}
-        className="absolute top-0 z-40 resize-none overflow-auto whitespace-pre bg-transparent caret-blue-500 outline-none"
+        className="codetrace-invisible-scroll absolute top-0 z-40 resize-none overflow-auto whitespace-pre bg-transparent caret-blue-500 outline-none"
         style={{
           left: "48px",
           right: 0,
           height: "100%",
           paddingTop: PAD_TOP,
           paddingLeft: PAD_LEFT,
-          paddingRight: 16,
-          paddingBottom: 200,
+          paddingRight: PAD_RIGHT,
+          paddingBottom: PAD_BOTTOM,
           fontSize: "13px",
           lineHeight: "22px",
           fontFamily: "var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace",

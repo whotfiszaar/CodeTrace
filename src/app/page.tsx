@@ -141,6 +141,9 @@ export default function Home() {
     });
   }, [filterCategory, filterDifficulty]);
 
+  // Snapshot of inputs used for the last run (for display in "Inputs Used")
+  const [lastRunInputs, setLastRunInputs] = useState<string[]>([]);
+
   const handleRun = useCallback(async () => {
     setIsRunning(true);
     setPyodideError(null);
@@ -162,6 +165,8 @@ export default function Home() {
           inputs.push((values[0] || "").trim());
         }
       });
+      // Store a snapshot of the inputs used for this run (for display)
+      setLastRunInputs([...inputs]);
       const result = await tracePythonCode(code, inputs);
       setTraceResult(result);
       setCurrentStepIndex(0);
@@ -174,16 +179,17 @@ export default function Home() {
     } finally {
       setIsRunning(false);
       setPyodideLoading(false);
-      // Reset input values after each run so user starts fresh next time
-      resetInputValues();
+      // NOTE: Do NOT reset inputValues here - keep them so the user can
+      // see what they entered and modify for the next run.
     }
-  }, [code, inputValues, inputRequirements, resetInputValues]);
+  }, [code, inputValues, inputRequirements]);
 
   const handleReset = useCallback(() => {
     setTraceResult(null);
     setCurrentStepIndex(0);
     setIsPlaying(false);
     setPyodideError(null);
+    setLastRunInputs([]);
     resetInputValues();
   }, [resetInputValues]);
 
@@ -249,6 +255,7 @@ export default function Home() {
       setIsPlaying(false);
       setPyodideError(null);
       setBreakpoints([]); // Clear breakpoints when switching examples
+      setLastRunInputs([]); // Clear last run inputs when switching examples
     }
   };
 
@@ -552,6 +559,7 @@ export default function Home() {
                     onRemoveInputValue={handleRemoveInputValue}
                     hasRun={!!traceResult}
                     suggestedValues={suggestedValues}
+                    lastRunInputs={lastRunInputs}
                   />
                 </ResizablePanel>
               </ResizablePanelGroup>
@@ -608,6 +616,7 @@ export default function Home() {
               onRemoveInputValue={handleRemoveInputValue}
               hasRun={!!traceResult}
               suggestedValues={suggestedValues}
+              lastRunInputs={lastRunInputs}
               breakpoints={breakpoints}
               onToggleBreakpoint={handleToggleBreakpoint}
             />
@@ -644,6 +653,7 @@ function MobileTabs({
   onRemoveInputValue,
   hasRun,
   suggestedValues,
+  lastRunInputs,
   breakpoints,
   onToggleBreakpoint,
 }: {
@@ -666,6 +676,7 @@ function MobileTabs({
   onRemoveInputValue: (reqIdx: number, valIdx: number) => void;
   hasRun: boolean;
   suggestedValues?: string[] | null;
+  lastRunInputs?: string[];
   breakpoints: number[];
   onToggleBreakpoint: (line: number) => void;
 }) {
@@ -744,6 +755,7 @@ function MobileTabs({
           onRemoveInputValue={onRemoveInputValue}
           hasRun={hasRun}
           suggestedValues={suggestedValues}
+          lastRunInputs={lastRunInputs}
         />
       </TabsContent>
     </Tabs>
