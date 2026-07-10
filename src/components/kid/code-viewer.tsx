@@ -36,9 +36,12 @@ export function CodeViewer({
 
   const lines = useMemo(() => code.split("\n"), [code]);
 
+  // Find the longest line width in characters (for sizing the inner content)
+  const longestLineWidth = useMemo(() => {
+    return Math.max(...lines.map((l) => l.length), 1);
+  }, [lines]);
+
   // Sync all layers to the textarea's scroll position using transforms.
-  // Only the textarea is scrollable; all other layers are overflow-hidden
-  // and moved via CSS transform for perfect, lag-free sync.
   const handleScroll = () => {
     const ta = textareaRef.current;
     if (!ta) return;
@@ -71,6 +74,11 @@ export function CodeViewer({
 
   // Check if a line has actual code (not empty/whitespace)
   const hasCode = (lineText: string) => lineText.trim().length > 0;
+
+  // Approximate character width in pixels for JetBrains Mono at 13px
+  // Used to size the inner content so it can scroll horizontally
+  const CHAR_WIDTH = 7.8; // monospace char width approximation
+  const minContentWidth = Math.max(longestLineWidth * CHAR_WIDTH + PAD_LEFT + PAD_RIGHT, 400);
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-white font-mono text-[13px] leading-[22px]">
@@ -128,7 +136,16 @@ export function CodeViewer({
         className="absolute top-0 z-10 overflow-hidden"
         style={{ left: "48px", right: 0, height: "100%" }}
       >
-        <div ref={highlightInnerRef} style={{ paddingTop: PAD_TOP, paddingLeft: PAD_LEFT, paddingBottom: PAD_BOTTOM, willChange: "transform" }}>
+        <div
+          ref={highlightInnerRef}
+          style={{
+            paddingTop: PAD_TOP,
+            paddingLeft: PAD_LEFT,
+            paddingBottom: PAD_BOTTOM,
+            willChange: "transform",
+            minWidth: minContentWidth,
+          }}
+        >
           {lines.map((lineText, i) => {
             const lineNo = i + 1;
             const isCurrent = lineNo === currentLine;
@@ -161,7 +178,18 @@ export function CodeViewer({
         style={{ left: "48px", right: 0, height: "100%" }}
         aria-hidden
       >
-        <div ref={codeInnerRef} style={{ paddingTop: PAD_TOP, paddingLeft: PAD_LEFT, paddingBottom: PAD_BOTTOM, paddingRight: PAD_RIGHT, willChange: "transform" }}>
+        <div
+          ref={codeInnerRef}
+          style={{
+            paddingTop: PAD_TOP,
+            paddingLeft: PAD_LEFT,
+            paddingBottom: PAD_BOTTOM,
+            paddingRight: PAD_RIGHT,
+            willChange: "transform",
+            minWidth: minContentWidth,
+            width: "max-content",
+          }}
+        >
           <SyntaxHighlighter
             language="python"
             style={oneLight}
@@ -172,10 +200,13 @@ export function CodeViewer({
               fontSize: "13px",
               lineHeight: "22px",
               fontFamily: "var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace",
+              whiteSpace: "pre",
+              overflow: "visible",
             }}
             codeTagProps={{
               style: {
                 fontFamily: "var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace",
+                whiteSpace: "pre",
               },
             }}
             showLineNumbers={false}
