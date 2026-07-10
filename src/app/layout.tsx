@@ -1,40 +1,40 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Fredoka, Nunito, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const fredoka = Fredoka({
+  variable: "--font-fredoka",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const nunito = Nunito({
+  variable: "--font-nunito",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+});
+
+const jetbrains = JetBrains_Mono({
+  variable: "--font-jetbrains",
+  subsets: ["latin"],
+  weight: ["400", "500", "700"],
 });
 
 export const metadata: Metadata = {
-  title: "pyTrace — Python Code Visualizer, Debugger & Profiler",
+  title: "CodeQuest — See Your Python Code Come Alive!",
   description:
-    "Watch Python code execute line-by-line in your browser. Inspect variables, the call stack, profiling data, and data structures in real time. Powered by Pyodide.",
+    "A friendly code visualizer that shows you exactly what Python does, step by step. Perfect for young coders learning to understand and debug their code.",
   keywords: [
     "Python",
-    "visualizer",
-    "debugger",
-    "profiler",
-    "code visualization",
-    "Pyodide",
+    "learn to code",
+    "kids coding",
+    "code visualizer",
+    "debugging",
     "education",
+    "programming for kids",
   ],
-  authors: [{ name: "pyTrace" }],
-  icons: {
-    icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
-  },
-  openGraph: {
-    title: "pyTrace — Python Code Visualizer",
-    description: "Watch Python code execute line-by-line in your browser.",
-    type: "website",
-  },
+  authors: [{ name: "CodeQuest" }],
 };
 
 export default function RootLayout({
@@ -43,9 +43,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground overflow-hidden`}
+        className={`${fredoka.variable} ${nunito.variable} ${jetbrains.variable} antialiased bg-background text-foreground overflow-hidden`}
       >
         {children}
         <Toaster />
