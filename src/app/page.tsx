@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Play, Loader2, Box, Layers, Database, FileCode, GitBranch, Search } from "lucide-react";
+import { Play, Loader2, Box, Layers, Database, FileCode, GitBranch, Search, Terminal } from "lucide-react";
 import { CodeViewer } from "@/components/kid/code-viewer";
 import { StepControls } from "@/components/kid/step-controls";
 import { BoxesPanel } from "@/components/kid/boxes-panel";
@@ -42,6 +42,8 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState("variables");
   const [filterCategory, setFilterCategory] = useState("All");
   const [filterDifficulty, setFilterDifficulty] = useState("All");
+  const [programInput, setProgramInput] = useState<string>("");
+  const [showInput, setShowInput] = useState<boolean>(false);
 
   const playIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isDesktop = useIsDesktop();
@@ -89,7 +91,12 @@ export default function Home() {
     setPyodideError(null);
     setPyodideLoading(true);
     try {
-      const result = await tracePythonCode(code);
+      // Parse input values - split by newlines, trim, filter empty
+      const inputLines = programInput
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0);
+      const result = await tracePythonCode(code, inputLines);
       setTraceResult(result);
       setCurrentStepIndex(0);
       setIsPlaying(false);
@@ -102,7 +109,7 @@ export default function Home() {
       setIsRunning(false);
       setPyodideLoading(false);
     }
-  }, [code]);
+  }, [code, programInput]);
 
   const handleReset = useCallback(() => {
     setTraceResult(null);
@@ -397,13 +404,31 @@ export default function Home() {
           <ResizablePanelGroup direction="horizontal" className="h-full">
             <ResizablePanel defaultSize={50} minSize={30}>
               <ResizablePanelGroup direction="vertical">
-                <ResizablePanel defaultSize={65} minSize={30}>
+                <ResizablePanel defaultSize={55} minSize={25}>
                   <div className="flex h-full flex-col">
                     <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 py-2">
                       <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
                         Source
                       </span>
-                      <span className="ml-auto font-mono text-[10px] text-zinc-400">
+                      <button
+                        onClick={() => setShowInput(!showInput)}
+                        className={
+                          "ml-auto flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium transition-colors " +
+                          (showInput || programInput.trim()
+                            ? "bg-blue-50 text-blue-600"
+                            : "text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600")
+                        }
+                        title="Program Input - provide values for input() calls"
+                      >
+                        <Terminal className="h-3 w-3" />
+                        Input
+                        {programInput.trim() && (
+                          <span className="ml-0.5 rounded bg-blue-200 px-1 text-[9px] text-blue-700">
+                            {programInput.trim().split("\n").filter((l) => l.trim()).length}
+                          </span>
+                        )}
+                      </button>
+                      <span className="font-mono text-[10px] text-zinc-400">
                         {code.split("\n").length} lines
                       </span>
                     </div>
@@ -418,6 +443,28 @@ export default function Home() {
                     </div>
                   </div>
                 </ResizablePanel>
+                {showInput && (
+                  <>
+                    <ResizableHandle className="bg-zinc-200" />
+                    <ResizablePanel defaultSize={15} minSize={8} maxSize={30}>
+                      <div className="flex h-full flex-col bg-white">
+                        <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 px-3 py-1.5">
+                          <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
+                            Program Input
+                          </span>
+                          <span className="text-[10px] text-zinc-300">one value per line</span>
+                        </div>
+                        <textarea
+                          value={programInput}
+                          onChange={(e) => setProgramInput(e.target.value)}
+                          placeholder={"Enter input values here, one per line.\nExample:\n3\n5\n7"}
+                          spellCheck={false}
+                          className="min-h-0 flex-1 resize-none border-none bg-white p-2 font-mono text-[12px] text-zinc-700 outline-none placeholder:text-zinc-300"
+                        />
+                      </div>
+                    </ResizablePanel>
+                  </>
+                )}
                 <ResizableHandle className="bg-zinc-200" />
                 <ResizablePanel defaultSize={35} minSize={15}>
                   <PrintPanel
@@ -479,6 +526,8 @@ export default function Home() {
                   : null
               }
               inspectorTabs={inspectorTabs}
+              programInput={programInput}
+              setProgramInput={setProgramInput}
             />
 
             {/* Step controls - fixed at bottom */}
@@ -506,6 +555,8 @@ function MobileTabs({
   errorTraceback,
   errorStep,
   inspectorTabs,
+  programInput,
+  setProgramInput,
 }: {
   code: string;
   setCode: (c: string) => void;
@@ -519,8 +570,11 @@ function MobileTabs({
   errorTraceback?: string;
   errorStep?: number | null;
   inspectorTabs: React.ReactNode;
+  programInput: string;
+  setProgramInput: (v: string) => void;
 }) {
   const [mobileTab, setMobileTab] = useState("inspect");
+  const [showInput, setShowInput] = useState(false);
 
   return (
     <Tabs value={mobileTab} onValueChange={setMobileTab} className="flex min-h-0 flex-1 flex-col">
@@ -551,7 +605,24 @@ function MobileTabs({
             <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
               Source
             </span>
-            <span className="ml-auto font-mono text-[10px] text-zinc-400">
+            <button
+              onClick={() => setShowInput(!showInput)}
+              className={
+                "ml-auto flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium transition-colors " +
+                (showInput || programInput.trim()
+                  ? "bg-blue-50 text-blue-600"
+                  : "text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600")
+              }
+            >
+              <Terminal className="h-3 w-3" />
+              Input
+              {programInput.trim() && (
+                <span className="ml-0.5 rounded bg-blue-200 px-1 text-[9px] text-blue-700">
+                  {programInput.trim().split("\n").filter((l) => l.trim()).length}
+                </span>
+              )}
+            </button>
+            <span className="font-mono text-[10px] text-zinc-400">
               {code.split("\n").length} lines
             </span>
           </div>
@@ -564,6 +635,23 @@ function MobileTabs({
               readOnly={readOnly}
             />
           </div>
+          {showInput && (
+            <div className="shrink-0 border-t border-zinc-200 bg-white" style={{ height: "120px" }}>
+              <div className="flex items-center gap-2 px-3 py-1.5 border-b border-zinc-100">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
+                  Program Input
+                </span>
+                <span className="text-[10px] text-zinc-300">one per line</span>
+              </div>
+              <textarea
+                value={programInput}
+                onChange={(e) => setProgramInput(e.target.value)}
+                placeholder={"Enter values, one per line\nExample:\n3\n5\n7"}
+                spellCheck={false}
+                className="h-[80px] w-full resize-none border-none bg-white p-2 font-mono text-[12px] text-zinc-700 outline-none placeholder:text-zinc-300"
+              />
+            </div>
+          )}
         </div>
       </TabsContent>
 

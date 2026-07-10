@@ -97,14 +97,36 @@ print("After:", a, b)`,
     title: "User Input",
     difficulty: "Easy",
     category: "Basics",
-    description: "Use input() to get data from the user. Input is always a string.",
-    code: `# Simulating user input
-name = "Sam"
-age_text = "14"
-age = int(age_text)
+    description: "Use input() to get data from the user. Type your input values in the Program Input box below the code, one per line.",
+    code: `# input() reads what the user types
+# Enter values in the Program Input box, one per line
+name = input("What is your name? ")
+age = int(input("How old are you? "))
 
-print(f"Hello {name}!")
-print(f"Next year you will be {age + 1}")`,
+print("Hello, " + name + "!")
+print("Next year you will be " + str(age + 1))`,
+  },
+  {
+    id: "guessing-game",
+    title: "Number Guessing Game",
+    difficulty: "Medium",
+    category: "Control Flow",
+    description: "A while loop with input(). Enter your guesses in the Program Input box (try: 3, 5, 7).",
+    code: `# Guess the secret number
+secret = 7
+print("I am thinking of a number between 1 and 10.")
+
+while True:
+    guess = int(input("Your guess: "))
+    if guess == secret:
+        print("Correct! You win!")
+        break
+    elif guess < secret:
+        print("Too low, try again.")
+    else:
+        print("Too high, try again.")
+
+print("Game over.")`,
   },
 
   // ─── Control Flow ────────────────────────────────────────

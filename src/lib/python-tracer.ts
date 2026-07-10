@@ -102,7 +102,7 @@ def _serialize(v, depth=0):
         return {"type": "error", "value": "<serialize error: " + str(e) + ">", "repr": "<err>"}
 
 
-def trace_code(source_code):
+def trace_code(source_code, input_values=None):
     steps = []
     call_stack = []  # list of (call_id, enter_step_index, enter_time)
     call_counter = [0]
@@ -110,6 +110,30 @@ def trace_code(source_code):
     start_time = time.perf_counter()
     last_stdout_len = [0]
     error_info = {"error": None, "traceback": None, "error_step": None}
+
+    # Prepare input() mock: returns predefined values, one per call
+    if input_values is None:
+        input_values = []
+    input_queue = list(input_values)
+    input_index = [0]
+
+    _MAX_STEPS = 5000
+    _step_count = [0]
+
+    def mock_input(prompt=""):
+        # Show the prompt in stdout so the user sees what was asked
+        if prompt:
+            stdout_buffer.write(str(prompt))
+        # Return the next predefined input value, or empty string if exhausted
+        if input_index[0] < len(input_queue):
+            val = input_queue[input_index[0]]
+            input_index[0] += 1
+            # Echo the "typed" value so it appears in output like a real terminal
+            stdout_buffer.write(str(val) + "\\n")
+            return str(val)
+        # No more input values - return empty string to avoid infinite loops
+        stdout_buffer.write("\\n")
+        return ""
 
     def emit(event, frame, arg):
         # Only trace user code (filename == '<user_code>')
@@ -190,12 +214,16 @@ def trace_code(source_code):
         return tracer
 
     def tracer(frame, event, arg):
+        _step_count[0] += 1
+        if _step_count[0] > _MAX_STEPS:
+            # Raise to break out of infinite loops
+            raise RuntimeError("Execution limit reached (5000 steps). Your code may have an infinite loop.")
         try:
             return emit(event, frame, arg)
         except Exception:
             return None
 
-    user_globals = {"__name__": "__main__", "__builtins__": __builtins__}
+    user_globals = {"__name__": "__main__", "__builtins__": __builtins__, "input": mock_input}
 
     try:
         compiled = compile(source_code, "<user_code>", "exec")
@@ -379,10 +407,11 @@ export async function ensureTracerLoaded(): Promise<any> {
   return py;
 }
 
-export async function tracePythonCode(sourceCode: string): Promise<TraceResult> {
+export async function tracePythonCode(sourceCode: string, inputValues?: string[]): Promise<TraceResult> {
   const py = await ensureTracerLoaded();
   py.globals.set("__user_source__", sourceCode);
-  const raw = py.runPython("trace_code(__user_source__)");
+  py.globals.set("__input_values__", inputValues || []);
+  const raw = py.runPython("trace_code(__user_source__, __input_values__)");
   // raw is a Python dict - convert to JS
   const result = raw.toJs({ dict_converter: Object.fromEntries });
   // functionStats is a nested dict - ensure proper conversion
