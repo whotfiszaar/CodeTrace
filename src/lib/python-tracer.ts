@@ -141,7 +141,7 @@ def trace_code(source_code):
                         continue
                     if k in ("__builtins__",):
                         continue
-                    # Skip functions / classes / modules — only keep data
+                    # Skip functions / classes / modules - only keep data
                     if callable(val) and not isinstance(val, (dict, list, tuple, set, str, int, float, bool, type(None))):
                         continue
                     if hasattr(val, "__module__") and type(val).__name__ == "module":
@@ -311,7 +311,7 @@ def trace_code(source_code):
 trace_code
 `;
 
-// Pyodide loader — loads Pyodide from CDN on first use, caches the instance.
+// Pyodide loader - loads Pyodide from CDN on first use, caches the instance.
 declare global {
   interface Window {
     loadPyodide?: (config: { indexURL: string }) => Promise<any>;
@@ -350,7 +350,7 @@ export function loadPyodide(): Promise<any> {
       script.onerror = () => reject(new Error("Failed to load Pyodide script from CDN"));
       document.head.appendChild(script);
     } else {
-      // Script already there — wait for it to be ready
+      // Script already there - wait for it to be ready
       const wait = () => {
         if (window.loadPyodide) {
           window
@@ -372,7 +372,7 @@ let tracerReady = false;
 export async function ensureTracerLoaded(): Promise<any> {
   const py = await loadPyodide();
   if (!tracerReady) {
-    // Execute the tracer Python source — defines trace_code() in globals
+    // Execute the tracer Python source - defines trace_code() in globals
     py.runPython(TRACER_PYTHON);
     tracerReady = true;
   }
@@ -383,9 +383,9 @@ export async function tracePythonCode(sourceCode: string): Promise<TraceResult> 
   const py = await ensureTracerLoaded();
   py.globals.set("__user_source__", sourceCode);
   const raw = py.runPython("trace_code(__user_source__)");
-  // raw is a Python dict — convert to JS
+  // raw is a Python dict - convert to JS
   const result = raw.toJs({ dict_converter: Object.fromEntries });
-  // functionStats is a nested dict — ensure proper conversion
+  // functionStats is a nested dict - ensure proper conversion
   if (result.functionStats && typeof result.functionStats === "object") {
     for (const k of Object.keys(result.functionStats)) {
       const fs = result.functionStats[k];

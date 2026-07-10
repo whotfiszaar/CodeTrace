@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -16,15 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Play,
-  Loader2,
-  Box,
-  Layers,
-  Gem,
-  BookOpen,
-  Sparkles,
-} from "lucide-react";
+import { Play, Loader2, Box, Layers, Database, FileCode } from "lucide-react";
 import { CodeViewer } from "@/components/kid/code-viewer";
 import { StepControls } from "@/components/kid/step-controls";
 import { BoxesPanel } from "@/components/kid/boxes-panel";
@@ -32,7 +23,6 @@ import { CallsPanel } from "@/components/kid/calls-panel";
 import { TreasurePanel } from "@/components/kid/treasure-panel";
 import { PrintPanel } from "@/components/kid/print-panel";
 import { NarratorPanel } from "@/components/kid/narrator-panel";
-import { Mascot } from "@/components/kid/mascot";
 import { SAMPLE_CODES, DEFAULT_CODE } from "@/lib/sample-codes";
 import { tracePythonCode, type TraceResult } from "@/lib/python-tracer";
 import { narrateStep } from "@/lib/narrator";
@@ -43,11 +33,11 @@ export default function Home() {
   const [traceResult, setTraceResult] = useState<TraceResult | null>(null);
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [speed, setSpeed] = useState(15); // steps per second (Medium)
+  const [speed, setSpeed] = useState(2000); // ms per step (Normal = 2s)
   const [isRunning, setIsRunning] = useState(false);
   const [pyodideLoading, setPyodideLoading] = useState(false);
   const [pyodideError, setPyodideError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState("boxes");
+  const [activeTab, setActiveTab] = useState("variables");
 
   const playIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -75,13 +65,11 @@ export default function Home() {
     return out;
   }, [traceResult, currentStepIndex]);
 
-  // Compute narration for the current step
   const narration = useMemo(
-    () => narrateStep(currentStep, code, previousStep),
-    [currentStep, code, previousStep],
+    () => narrateStep(currentStep, code),
+    [currentStep, code],
   );
 
-  // Run the code through Pyodide
   const handleRun = useCallback(async () => {
     setIsRunning(true);
     setPyodideError(null);
@@ -91,7 +79,7 @@ export default function Home() {
       setTraceResult(result);
       setCurrentStepIndex(0);
       setIsPlaying(false);
-      setActiveTab("boxes");
+      setActiveTab("variables");
     } catch (err: any) {
       console.error("Trace failed", err);
       setPyodideError(err?.message || String(err));
@@ -109,11 +97,10 @@ export default function Home() {
     setPyodideError(null);
   }, []);
 
-  // Play loop
+  // Play loop - speed is in ms per step
   useEffect(() => {
     if (!isPlaying || !traceResult) return;
     const total = traceResult.steps.length;
-    const interval = Math.max(8, 1000 / speed);
     playIntervalRef.current = setInterval(() => {
       setCurrentStepIndex((prev) => {
         if (prev >= total - 1) {
@@ -122,7 +109,7 @@ export default function Home() {
         }
         return prev + 1;
       });
-    }, interval);
+    }, speed);
     return () => {
       if (playIntervalRef.current) clearInterval(playIntervalRef.current);
     };
@@ -169,111 +156,104 @@ export default function Home() {
   }, [traceResult, currentStepIndex]);
 
   const currentExample = SAMPLE_CODES.find((e) => e.id === selectedExample);
-  const errorStep = traceResult?.errorStep ?? null;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-gradient-to-br from-emerald-50 via-amber-50 to-rose-50">
-      {/* ===== Header ===== */}
-      <header className="flex shrink-0 flex-wrap items-center gap-3 border-b-2 border-emerald-100 bg-white/80 px-4 py-3 shadow-sm backdrop-blur">
-        <div className="flex items-center gap-2.5">
-          <Mascot mood="idle" size={44} />
-          <div className="leading-tight">
-            <div className="font-display text-[20px] font-bold tracking-tight text-stone-800">
-              Code<span className="text-emerald-500">Quest</span>
-            </div>
-            <div className="text-[11px] font-medium text-stone-400">
-              See your Python code come alive! ✨
-            </div>
+    <div className="flex h-screen flex-col overflow-hidden bg-background">
+      {/* Header */}
+      <header className="flex shrink-0 items-center gap-4 border-b border-zinc-200 bg-white px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900">
+            <FileCode className="h-4 w-4 text-white" />
           </div>
+          <span className="text-[15px] font-semibold tracking-tight text-zinc-900">
+            CodeTrace
+          </span>
         </div>
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {/* Example picker */}
+        {traceResult && !isRunning && (
+          <div className="hidden items-center gap-3 sm:flex">
+            <span className="font-mono text-[12px] text-zinc-400">
+              {traceResult.steps.length} steps
+            </span>
+            <span className="text-zinc-300">|</span>
+            <span className="font-mono text-[12px] text-zinc-400">
+              {traceResult.totalTimeMs.toFixed(1)}ms
+            </span>
+          </div>
+        )}
+
+        <div className="ml-auto flex items-center gap-2">
           <Select value={selectedExample} onValueChange={handleSelectExample}>
-            <SelectTrigger className="h-10 w-[220px] border-2 border-emerald-200 bg-white font-display text-[13px] font-semibold text-stone-700 hover:bg-emerald-50">
+            <SelectTrigger className="h-8 w-[240px] border-zinc-200 bg-white font-mono text-[12px] text-zinc-700 hover:bg-zinc-50">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className="max-h-80 border-2 border-emerald-100 bg-white">
+            <SelectContent className="max-h-80 border-zinc-200 bg-white">
               {SAMPLE_CODES.map((ex) => (
                 <SelectItem
                   key={ex.id}
                   value={ex.id}
-                  className="font-display text-[13px] focus:bg-emerald-50"
+                  className="font-mono text-[12px] focus:bg-zinc-50"
                 >
-                  <div className="flex flex-col">
-                    <span className="font-semibold">{ex.title}</span>
-                    <span className="text-[10px] font-normal text-stone-400">
-                      {ex.category}
-                    </span>
-                  </div>
+                  <span>{ex.title}</span>
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
 
-          {/* Run button */}
           <Button
             onClick={handleRun}
             disabled={isRunning}
-            className="h-10 gap-2 rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 px-5 font-display text-[14px] font-bold text-white shadow-md shadow-emerald-200 transition-all hover:shadow-lg hover:shadow-emerald-300 active:scale-95"
+            className="h-8 gap-1.5 bg-zinc-900 px-3 text-[12px] font-medium text-white hover:bg-zinc-800"
           >
             {isRunning ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {pyodideLoading ? "Loading Python..." : "Running..."}
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                {pyodideLoading ? "Loading..." : "Running..."}
               </>
             ) : (
               <>
-                <Play className="h-4 w-4 fill-current" />
-                Run &amp; See!
+                <Play className="h-3.5 w-3.5 fill-current" />
+                Run
               </>
             )}
           </Button>
         </div>
       </header>
 
-      {/* ===== Pyodide error banner ===== */}
+      {/* Error banner */}
       {pyodideError && (
-        <div className="flex shrink-0 items-center gap-2 border-b-2 border-rose-200 bg-rose-50 px-4 py-2 text-[13px] text-rose-600">
-          <span className="text-base">😟</span>
-          <span>
-            Oops! We couldn't start Python: {pyodideError}
-          </span>
+        <div className="flex shrink-0 items-center gap-2 border-b border-red-200 bg-red-50 px-4 py-2 text-[12px] text-red-700">
+          <span>Failed to load Python runtime: {pyodideError}</span>
           <button
             onClick={() => setPyodideError(null)}
-            className="ml-auto rounded-full bg-rose-100 px-3 py-0.5 text-[12px] font-medium text-rose-500 hover:bg-rose-200"
+            className="ml-auto rounded px-2 py-0.5 text-red-500 hover:bg-red-100"
           >
-            OK
+            dismiss
           </button>
         </div>
       )}
 
-      {/* ===== Example description ===== */}
+      {/* Example description */}
       {currentExample && !traceResult && !isRunning && (
-        <div className="shrink-0 border-b border-emerald-100 bg-white/40 px-4 py-2 text-[13px] text-stone-500">
-          <span className="font-display font-semibold text-emerald-500">
-            {currentExample.title}
-          </span>
-          {" — "}
+        <div className="shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-1.5 text-[12px] text-zinc-500">
           {currentExample.description}
         </div>
       )}
 
-      {/* ===== Main content ===== */}
+      {/* Main content */}
       <main className="min-h-0 flex-1">
         <ResizablePanelGroup direction="horizontal" className="h-full">
           {/* Left: code + output */}
-          <ResizablePanel defaultSize={48} minSize={30}>
+          <ResizablePanel defaultSize={50} minSize={30}>
             <ResizablePanelGroup direction="vertical">
-              <ResizablePanel defaultSize={68} minSize={30}>
+              <ResizablePanel defaultSize={65} minSize={30}>
                 <div className="flex h-full flex-col">
-                  <div className="flex shrink-0 items-center gap-1.5 border-b border-stone-100 bg-white/60 px-3 py-2">
-                    <BookOpen className="h-3.5 w-3.5 text-emerald-400" />
-                    <span className="font-display text-[12px] font-bold uppercase tracking-wide text-stone-500">
-                      Your Code
+                  <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 py-2">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                      Source
                     </span>
-                    <span className="ml-auto font-display text-[11px] text-stone-400">
-                      ✏️ You can edit this!
+                    <span className="ml-auto font-mono text-[10px] text-zinc-400">
+                      {code.split("\n").length} lines
                     </span>
                   </div>
                   <div className="min-h-0 flex-1">
@@ -287,8 +267,8 @@ export default function Home() {
                   </div>
                 </div>
               </ResizablePanel>
-              <ResizableHandle className="bg-emerald-100" />
-              <ResizablePanel defaultSize={32} minSize={15}>
+              <ResizableHandle className="bg-zinc-200" />
+              <ResizablePanel defaultSize={35} minSize={15}>
                 <PrintPanel
                   stdout={accumulatedStdout}
                   hasError={!!traceResult?.error}
@@ -304,18 +284,14 @@ export default function Home() {
             </ResizablePanelGroup>
           </ResizablePanel>
 
-          <ResizableHandle className="bg-emerald-100" />
+          <ResizableHandle className="bg-zinc-200" />
 
-          {/* Right: narrator + tabs */}
-          <ResizablePanel defaultSize={52} minSize={30}>
+          {/* Right: narrator + tabs + controls */}
+          <ResizablePanel defaultSize={50} minSize={30}>
             <div className="flex h-full flex-col">
-              {/* Narrator panel — always visible */}
+              {/* Narrator */}
               <NarratorPanel
-                mood={narration.mood}
-                emoji={narration.emoji}
-                title={narration.title}
-                message={narration.message}
-                tip={narration.tip}
+                narration={narration}
                 stepNumber={traceResult ? currentStepIndex : null}
                 totalSteps={traceResult?.steps.length ?? null}
               />
@@ -326,44 +302,44 @@ export default function Home() {
                 onValueChange={setActiveTab}
                 className="flex min-h-0 flex-1 flex-col"
               >
-                <TabsList className="mx-3 mt-2 grid h-11 shrink-0 grid-cols-3 gap-1 rounded-2xl border-2 border-stone-100 bg-white/60 p-1">
+                <TabsList className="mx-3 mt-2 grid h-9 shrink-0 grid-cols-3 gap-1 rounded-md border border-zinc-200 bg-zinc-50 p-1">
                   <TabsTrigger
-                    value="boxes"
-                    className="gap-1.5 font-display text-[12px] font-semibold data-[state=active]:bg-emerald-100 data-[state=active]:text-emerald-600 data-[state=active]:shadow-sm"
+                    value="variables"
+                    className="gap-1.5 text-[12px] font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm"
                   >
-                    <Box className="h-4 w-4" /> Boxes
+                    <Box className="h-3.5 w-3.5" /> Variables
                   </TabsTrigger>
                   <TabsTrigger
                     value="calls"
-                    className="gap-1.5 font-display text-[12px] font-semibold data-[state=active]:bg-sky-100 data-[state=active]:text-sky-600 data-[state=active]:shadow-sm"
+                    className="gap-1.5 text-[12px] font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm"
                   >
-                    <Layers className="h-4 w-4" /> Calls
+                    <Layers className="h-3.5 w-3.5" /> Call Stack
                   </TabsTrigger>
                   <TabsTrigger
-                    value="treasure"
-                    className="gap-1.5 font-display text-[12px] font-semibold data-[state=active]:bg-violet-100 data-[state=active]:text-violet-600 data-[state=active]:shadow-sm"
+                    value="data"
+                    className="gap-1.5 text-[12px] font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm"
                   >
-                    <Gem className="h-4 w-4" /> Treasure
+                    <Database className="h-3.5 w-3.5" /> Data
                   </TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="boxes" className="min-h-0 flex-1 data-[state=inactive]:hidden">
+                <TabsContent value="variables" className="mt-0 min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
                   <BoxesPanel step={currentStep} previousStep={previousStep} />
                 </TabsContent>
-                <TabsContent value="calls" className="min-h-0 flex-1 data-[state=inactive]:hidden">
+                <TabsContent value="calls" className="mt-0 min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
                   <CallsPanel
                     step={currentStep}
                     steps={traceResult?.steps ?? []}
                     onJumpToStep={setCurrentStepIndex}
                   />
                 </TabsContent>
-                <TabsContent value="treasure" className="min-h-0 flex-1 data-[state=inactive]:hidden">
+                <TabsContent value="data" className="mt-0 min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
                   <TreasurePanel step={currentStep} previousStep={previousStep} />
                 </TabsContent>
               </Tabs>
 
-              {/* Step controls footer */}
-              <div className="shrink-0 border-t-2 border-emerald-100 bg-white/70 px-3 py-3 backdrop-blur">
+              {/* Step controls */}
+              <div className="shrink-0 border-t border-zinc-200 bg-white px-3 py-2.5">
                 {traceResult ? (
                   <StepControls
                     stepIndex={currentStepIndex}
@@ -378,26 +354,17 @@ export default function Home() {
                     }}
                     onPause={() => setIsPlaying(false)}
                     onStepForward={() =>
-                      setCurrentStepIndex((i) =>
-                        Math.min(i + 1, traceResult.steps.length - 1),
-                      )
+                      setCurrentStepIndex((i) => Math.min(i + 1, traceResult.steps.length - 1))
                     }
-                    onStepBackward={() =>
-                      setCurrentStepIndex((i) => Math.max(i - 1, 0))
-                    }
+                    onStepBackward={() => setCurrentStepIndex((i) => Math.max(i - 1, 0))}
                     onJumpToStart={() => setCurrentStepIndex(0)}
-                    onJumpToEnd={() =>
-                      setCurrentStepIndex(traceResult.steps.length - 1)
-                    }
+                    onJumpToEnd={() => setCurrentStepIndex(traceResult.steps.length - 1)}
                     onSpeedChange={setSpeed}
                     onReset={handleReset}
                   />
                 ) : (
-                  <div className="flex items-center justify-center gap-2 py-2 text-[12px] text-stone-400">
-                    <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-                    <span className="font-display font-medium">
-                      Press "Run &amp; See!" to start the magic!
-                    </span>
+                  <div className="flex items-center justify-center py-1 text-[12px] text-zinc-400">
+                    Press Run to start tracing. Use arrow keys to step, space to play/pause.
                   </div>
                 )}
               </div>

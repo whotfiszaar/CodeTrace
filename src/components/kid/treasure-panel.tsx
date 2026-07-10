@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { SerializedValue, TraceStep } from "@/lib/python-tracer";
 
-interface TreasurePanelProps {
+interface DataStructuresPanelProps {
   step: TraceStep | null;
   previousStep: TraceStep | null;
 }
@@ -15,21 +15,21 @@ function isCollection(v: SerializedValue | null | undefined): v is SerializedVal
 }
 
 function primitiveLabel(v: SerializedValue): string {
-  if (!v) return "—";
+  if (!v) return "-";
   if (v.type === "NoneType") return "None";
   if (v.type === "str") return `"${v.value}"`;
   return String(v.value);
 }
 
 function primitiveColor(v: SerializedValue): string {
-  if (!v) return "text-stone-400";
+  if (!v) return "text-zinc-400";
   if (v.type === "int" || v.type === "float") return "text-amber-600";
-  if (v.type === "str") return "text-rose-600";
-  if (v.type === "bool") return "text-violet-600";
-  return "text-stone-600";
+  if (v.type === "str") return "text-emerald-600";
+  if (v.type === "bool") return "text-purple-600";
+  return "text-zinc-600";
 }
 
-export function TreasurePanel({ step, previousStep }: TreasurePanelProps) {
+export function TreasurePanel({ step, previousStep }: DataStructuresPanelProps) {
   const collections = useMemo(() => {
     if (!step) return [];
     const curAll: Record<string, SerializedValue> = {
@@ -48,36 +48,23 @@ export function TreasurePanel({ step, previousStep }: TreasurePanelProps) {
         prev: (prevAll[name] as SerializedValue) || null,
       }))
       .sort((a, b) => {
-        const order = (t: string) =>
-          t === "dict" ? 0 : t === "list" ? 1 : t === "set" ? 2 : 3;
+        const order = (t: string) => (t === "dict" ? 0 : t === "list" ? 1 : t === "set" ? 2 : 3);
         return order(a.value.type) - order(b.value.type) || a.name.localeCompare(b.name);
       });
   }, [step, previousStep]);
 
   if (!step) {
     return (
-      <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-        <div className="text-4xl">💎</div>
-        <p className="mt-2 font-display text-[14px] font-semibold text-stone-500">
-          Your treasure will appear here!
-        </p>
-        <p className="mt-1 text-[12px] text-stone-400">
-          Lists, dictionaries, and other collections show up like treasure chests you can peek inside.
-        </p>
+      <div className="flex h-full items-center justify-center p-4">
+        <p className="text-[13px] text-zinc-400">Run the code to see data structures.</p>
       </div>
     );
   }
 
   if (collections.length === 0) {
     return (
-      <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-        <div className="text-4xl opacity-50">📭</div>
-        <p className="mt-2 font-display text-[14px] font-semibold text-stone-400">
-          No treasure chests yet!
-        </p>
-        <p className="mt-1 text-[12px] text-stone-400">
-          When Python creates a list, dict, or set, you'll see it here.
-        </p>
+      <div className="flex h-full items-center justify-center p-4">
+        <p className="text-[13px] text-zinc-400">No collections in scope.</p>
       </div>
     );
   }
@@ -111,70 +98,57 @@ export function TreasurePanel({ step, previousStep }: TreasurePanelProps) {
           }
 
           return (
-            <div
-              key={c.name}
-              className="overflow-hidden rounded-2xl border-2 border-violet-200 bg-gradient-to-b from-violet-50 to-white shadow-sm"
-            >
-              {/* Treasure chest header */}
-              <div className="flex items-center gap-2 bg-gradient-to-r from-violet-400 to-violet-500 px-3 py-2">
-                <span className="text-lg">{isDict ? "🗝️" : isList ? "📋" : "🎒"}</span>
-                <span className="font-display text-[14px] font-bold text-white">
+            <div key={c.name} className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
+              {/* Header */}
+              <div className="flex items-center gap-2 border-b border-zinc-100 bg-zinc-50 px-3 py-2">
+                <span className="font-mono text-[13px] font-semibold text-zinc-900">
                   {c.name}
                 </span>
-                <span className="ml-auto rounded-full bg-white/25 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                <span className="rounded bg-zinc-200 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600">
                   {val.type}
                 </span>
-                <span className="rounded-full bg-white/25 px-2 py-0.5 text-[10px] font-bold text-white">
-                  {isDict ? curEntries.length : curItems.length} items
+                <span className="ml-auto font-mono text-[11px] text-zinc-400">
+                  {isDict ? curEntries.length : curItems.length} {isDict ? "keys" : "items"}
                 </span>
               </div>
 
-              {/* Treasure contents */}
+              {/* Contents */}
               <div className="p-3">
                 {isDict && (
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  <div className="space-y-1">
                     <AnimatePresence mode="popLayout">
                       {curEntries.length === 0 && (
-                        <div className="col-span-full rounded-xl border-2 border-dashed border-violet-200 py-4 text-center text-[12px] text-violet-400">
-                          📭 The treasure chest is empty
+                        <div className="rounded border border-dashed border-zinc-200 py-3 text-center font-mono text-[12px] text-zinc-300">
+                          {"{ }"}  empty
                         </div>
                       )}
-                      {curEntries.map(([k, v], i) => {
+                      {curEntries.map(([k, v]) => {
                         const isChanged = changedKeys.has(k);
                         const wasAdded = !prevEntries.find(([pk]) => pk === k);
-                        const prevValForK = prevEntries.find(([pk]) => pk === k)?.[1];
                         return (
                           <motion.div
                             key={k}
                             layout
-                            initial={{ opacity: 0, scale: 0.7, y: -5 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.7 }}
-                            transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                            className={`flex items-center gap-1.5 rounded-lg border-2 px-2 py-1.5 ${
-                              wasAdded
-                                ? "border-emerald-300 bg-emerald-50"
+                            initial={{ opacity: 0, y: 2 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.15 }}
+                            className={
+                              "flex items-center gap-2 rounded px-2 py-1 font-mono text-[12px] " +
+                              (wasAdded
+                                ? "bg-emerald-50"
                                 : isChanged
-                                  ? "border-amber-300 bg-amber-50"
-                                  : "border-violet-100 bg-white"
-                            }`}
+                                  ? "bg-amber-50"
+                                  : "bg-zinc-50/50")
+                            }
                           >
-                            <span className="text-[12px]">🔑</span>
-                            <span className="font-mono text-[12px] font-bold text-violet-600">
-                              {k}
+                            <span className="font-medium text-violet-600">{k}</span>
+                            <span className="text-zinc-300">:</span>
+                            <span className={primitiveColor(v as SerializedValue)}>
+                              {primitiveLabel(v as SerializedValue)}
                             </span>
-                            <span className="text-stone-300">→</span>
-                            {isChanged && prevValForK ? (
-                              <span className={`font-mono text-[12px] font-semibold ${primitiveColor(v as SerializedValue)}`}>
-                                {primitiveLabel(v as SerializedValue)}
-                              </span>
-                            ) : (
-                              <span className={`font-mono text-[12px] font-semibold ${primitiveColor(v as SerializedValue)}`}>
-                                {primitiveLabel(v as SerializedValue)}
-                              </span>
-                            )}
                             {wasAdded && (
-                              <span className="ml-auto text-[10px]">✨</span>
+                              <span className="ml-auto text-[10px] font-medium text-emerald-600">new</span>
                             )}
                           </motion.div>
                         );
@@ -187,8 +161,8 @@ export function TreasurePanel({ step, previousStep }: TreasurePanelProps) {
                   <div className="flex flex-wrap gap-1.5">
                     <AnimatePresence mode="popLayout">
                       {curItems.length === 0 && (
-                        <div className="w-full rounded-xl border-2 border-dashed border-sky-200 py-4 text-center text-[12px] text-sky-400">
-                          📭 Empty
+                        <div className="w-full rounded border border-dashed border-zinc-200 py-3 text-center font-mono text-[12px] text-zinc-300">
+                          [ ]  empty
                         </div>
                       )}
                       {curItems.map((item, i) => {
@@ -198,24 +172,23 @@ export function TreasurePanel({ step, previousStep }: TreasurePanelProps) {
                           <motion.div
                             key={i}
                             layout
-                            initial={{ opacity: 0, scale: 0.7 }}
+                            initial={{ opacity: 0, scale: 0.9 }}
                             animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.7 }}
-                            transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                            className={`flex min-w-[44px] flex-col items-center rounded-lg border-2 px-2 py-1.5 ${
-                              wasAdded
-                                ? "border-emerald-300 bg-emerald-50"
+                            exit={{ opacity: 0, scale: 0.9 }}
+                            transition={{ duration: 0.15 }}
+                            className={
+                              "flex min-w-[40px] flex-col items-center rounded px-2 py-1 font-mono text-[12px] " +
+                              (wasAdded
+                                ? "bg-emerald-50"
                                 : isChanged
-                                  ? "border-amber-300 bg-amber-50"
-                                  : "border-sky-100 bg-white"
-                            }`}
+                                  ? "bg-amber-50"
+                                  : "bg-zinc-50")
+                            }
                           >
                             {isList && (
-                              <span className="text-[9px] font-bold text-stone-400">
-                                [{i}]
-                              </span>
+                              <span className="text-[9px] text-zinc-400">[{i}]</span>
                             )}
-                            <span className={`font-mono text-[12px] font-semibold ${primitiveColor(item as SerializedValue)}`}>
+                            <span className={primitiveColor(item as SerializedValue)}>
                               {primitiveLabel(item as SerializedValue)}
                             </span>
                           </motion.div>

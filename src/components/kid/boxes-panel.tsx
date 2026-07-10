@@ -4,64 +4,73 @@ import { useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { SerializedValue, TraceStep } from "@/lib/python-tracer";
 
-interface BoxesPanelProps {
+interface VariablesPanelProps {
   step: TraceStep | null;
   previousStep: TraceStep | null;
 }
 
-// Color mapping per type — makes each variable type visually distinct
-function typeColors(type: string): { bg: string; border: string; text: string; badge: string; emoji: string } {
+function typeColor(type: string): string {
   switch (type) {
     case "int":
     case "float":
-      return { bg: "bg-amber-50", border: "border-amber-200", text: "text-amber-700", badge: "bg-amber-100 text-amber-700", emoji: "🔢" };
+      return "text-amber-600";
     case "str":
-      return { bg: "bg-rose-50", border: "border-rose-200", text: "text-rose-700", badge: "bg-rose-100 text-rose-700", emoji: "✏️" };
+      return "text-emerald-600";
     case "bool":
-      return { bg: "bg-violet-50", border: "border-violet-200", text: "text-violet-700", badge: "bg-violet-100 text-violet-700", emoji: "🔘" };
+      return "text-purple-600";
     case "NoneType":
-      return { bg: "bg-stone-50", border: "border-stone-200", text: "text-stone-500", badge: "bg-stone-100 text-stone-500", emoji: "🚫" };
+      return "text-zinc-400";
     case "list":
-      return { bg: "bg-sky-50", border: "border-sky-200", text: "text-sky-700", badge: "bg-sky-100 text-sky-700", emoji: "📋" };
     case "tuple":
-      return { bg: "bg-cyan-50", border: "border-cyan-200", text: "text-cyan-700", badge: "bg-cyan-100 text-cyan-700", emoji: "📦" };
+      return "text-blue-600";
     case "dict":
-      return { bg: "bg-violet-50", border: "border-violet-300", text: "text-violet-700", badge: "bg-violet-100 text-violet-700", emoji: "🗝️" };
+      return "text-violet-600";
     case "set":
-      return { bg: "bg-orange-50", border: "border-orange-200", text: "text-orange-700", badge: "bg-orange-100 text-orange-700", emoji: "🎒" };
+      return "text-orange-600";
     default:
-      // Functions, classes, objects
-      return { bg: "bg-teal-50", border: "border-teal-200", text: "text-teal-700", badge: "bg-teal-100 text-teal-700", emoji: "⚙️" };
+      return "text-zinc-600";
+  }
+}
+
+function typeLabel(type: string): string {
+  switch (type) {
+    case "int": return "int";
+    case "float": return "float";
+    case "str": return "str";
+    case "bool": return "bool";
+    case "NoneType": return "None";
+    case "list": return "list";
+    case "tuple": return "tuple";
+    case "dict": return "dict";
+    case "set": return "set";
+    default: return type;
   }
 }
 
 function valuePreview(v: SerializedValue): string {
-  if (!v) return "—";
+  if (!v) return "-";
   if (v.type === "NoneType") return "None";
   if (v.type === "str") return `"${v.value}"`;
   if (v.type === "bool") return v.value ? "True" : "False";
   if (v.type === "int" || v.type === "float") return String(v.value);
   if (v.type === "list" || v.type === "tuple" || v.type === "set") {
     const items = Array.isArray(v.value) ? v.value : [];
-    return items.length <= 3
-      ? v.repr || "[]"
-      : `[${items.slice(0, 3).map((i: any) => i?.repr || i?.value).join(", ")}, ... +${items.length - 3}]`;
+    if (items.length <= 4) return v.repr || "[]";
+    return `[${items.slice(0, 4).map((i: any) => i?.repr || i?.value).join(", ")}, ... +${items.length - 4}]`;
   }
   if (v.type === "dict") {
     const entries = Object.entries(v.value || {});
-    return entries.length === 0 ? "{}" : `{${entries.length} item${entries.length > 1 ? "s" : ""}}`;
+    return entries.length === 0 ? "{}" : `{${entries.length} ${entries.length === 1 ? "key" : "keys"}}`;
   }
-  // Functions and objects — show a short name
   const repr = v.repr || String(v.value);
-  if (repr.startsWith("<function")) return "function ✓";
-  if (repr.startsWith("<class")) return "class ✓";
-  return repr.length > 20 ? repr.slice(0, 20) + "..." : repr;
+  if (repr.startsWith("<function")) return "<function>";
+  if (repr.startsWith("<class")) return "<class>";
+  return repr.length > 24 ? repr.slice(0, 24) + "..." : repr;
 }
 
-export function BoxesPanel({ step, previousStep }: BoxesPanelProps) {
+export function BoxesPanel({ step, previousStep }: VariablesPanelProps) {
   const rows = useMemo(() => {
     if (!step) return [];
-    // Merge locals + globals for display
     const curAll: Record<string, SerializedValue> = {
       ...(step.globals || {}),
       ...(step.locals || {}),
@@ -71,116 +80,102 @@ export function BoxesPanel({ step, previousStep }: BoxesPanelProps) {
       ...(previousStep?.locals || {}),
     };
     const allKeys = Array.from(new Set([...Object.keys(curAll), ...Object.keys(prevAll)])).sort();
-    return allKeys.map((key) => {
-      const inCur = key in curAll;
-      const inPrev = key in prevAll;
-      let status: "added" | "removed" | "changed" | "unchanged" = "unchanged";
-      if (inCur && !inPrev) status = "added";
-      else if (!inCur && inPrev) status = "removed";
-      else if (inCur && inPrev) {
-        if (JSON.stringify(curAll[key]) !== JSON.stringify(prevAll[key])) status = "changed";
-      }
-      return {
-        key,
-        cur: inCur ? curAll[key] : null,
-        prev: inPrev ? prevAll[key] : null,
-        status,
-      };
-    }).filter((r) => r.cur && r.cur.type !== "function" && r.cur.type !== "type"); // hide raw functions in boxes
+    return allKeys
+      .map((key) => {
+        const inCur = key in curAll;
+        const inPrev = key in prevAll;
+        let status: "added" | "removed" | "changed" | "unchanged" = "unchanged";
+        if (inCur && !inPrev) status = "added";
+        else if (!inCur && inPrev) status = "removed";
+        else if (inCur && inPrev) {
+          if (JSON.stringify(curAll[key]) !== JSON.stringify(prevAll[key])) status = "changed";
+        }
+        return { key, cur: inCur ? curAll[key] : null, prev: inPrev ? prevAll[key] : null, status };
+      })
+      .filter((r) => r.cur && r.cur.type !== "function" && r.cur.type !== "type");
   }, [step, previousStep]);
 
   if (!step) {
     return (
-      <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-        <div className="text-4xl">📦</div>
-        <p className="mt-2 font-display text-[14px] font-semibold text-stone-500">
-          Your boxes will appear here!
-        </p>
-        <p className="mt-1 text-[12px] text-stone-400">
-          Every variable Python creates gets its own labeled box.
-        </p>
+      <div className="flex h-full items-center justify-center p-4">
+        <p className="text-[13px] text-zinc-400">Run the code to see variables.</p>
       </div>
     );
   }
 
   if (rows.length === 0) {
     return (
-      <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-        <div className="text-4xl opacity-50">📭</div>
-        <p className="mt-2 font-display text-[14px] font-semibold text-stone-400">
-          No boxes yet!
-        </p>
-        <p className="mt-1 text-[12px] text-stone-400">
-          Python hasn't created any variables in this step.
-        </p>
+      <div className="flex h-full items-center justify-center p-4">
+        <p className="text-[13px] text-zinc-400">No variables in scope.</p>
       </div>
     );
   }
 
   return (
     <div className="h-full overflow-y-auto p-3">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="space-y-1.5">
         <AnimatePresence mode="popLayout">
           {rows.map((row) => {
             const v = row.cur;
-            const colors = v ? typeColors(v.type) : typeColors("NoneType");
             return (
               <motion.div
                 key={row.key}
                 layout
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.8 }}
-                transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                className={`relative rounded-xl border-2 ${colors.border} ${colors.bg} p-2.5 ${
-                  row.status === "changed" ? "ring-2 ring-amber-300" : ""
-                }`}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className={
+                  "flex items-center gap-3 rounded-md border px-3 py-2 " +
+                  (row.status === "added"
+                    ? "border-emerald-200 bg-emerald-50/50"
+                    : row.status === "changed"
+                      ? "border-amber-200 bg-amber-50/50"
+                      : "border-zinc-200 bg-white")
+                }
               >
-                {/* Status indicator */}
-                {row.status === "added" && (
-                  <div className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-400 text-[10px] font-bold text-white shadow-sm">
-                    +
-                  </div>
-                )}
-                {row.status === "changed" && (
-                  <div className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-[10px] font-bold text-white shadow-sm">
-                    ✏
-                  </div>
-                )}
-
-                {/* Box label (variable name) */}
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[14px]">{colors.emoji}</span>
-                  <span className="font-display text-[14px] font-bold text-stone-700 truncate">
+                {/* Variable name */}
+                <div className="w-28 shrink-0">
+                  <span className="font-mono text-[13px] font-medium text-zinc-900">
                     {row.key}
                   </span>
                 </div>
 
-                {/* Type badge */}
+                {/* Type */}
                 {v && (
-                  <span className={`mt-1 inline-block rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${colors.badge}`}>
-                    {v.type}
-                  </span>
+                  <div className="w-14 shrink-0">
+                    <span className={"font-mono text-[11px] " + typeColor(v.type)}>
+                      {typeLabel(v.type)}
+                    </span>
+                  </div>
                 )}
 
                 {/* Value */}
-                <div className="mt-1.5">
+                <div className="min-w-0 flex-1 truncate">
                   {row.status === "changed" && row.prev ? (
-                    <div>
-                      <span className="font-mono text-[12px] text-stone-400 line-through">
-                        {valuePreview(row.prev)}
-                      </span>
-                      <span className="px-1 text-stone-300">→</span>
-                      <span className={`font-mono text-[13px] font-semibold ${colors.text}`}>
-                        {valuePreview(v)}
-                      </span>
-                    </div>
+                    <span className="font-mono text-[13px]">
+                      <span className="text-zinc-400 line-through">{valuePreview(row.prev)}</span>
+                      <span className="mx-1 text-zinc-300">{"->"}</span>
+                      <span className={typeColor(v?.type || "")}>{valuePreview(v!)}</span>
+                    </span>
                   ) : (
-                    <span className={`font-mono text-[13px] font-semibold ${colors.text} break-all`}>
-                      {valuePreview(v)}
+                    <span className={"font-mono text-[13px] " + typeColor(v?.type || "")}>
+                      {valuePreview(v!)}
                     </span>
                   )}
                 </div>
+
+                {/* Status indicator */}
+                {row.status === "added" && (
+                  <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                    new
+                  </span>
+                )}
+                {row.status === "changed" && (
+                  <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+                    changed
+                  </span>
+                )}
               </motion.div>
             );
           })}

@@ -1,40 +1,33 @@
 import type { Metadata } from "next";
-import { Fredoka, Nunito, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 
-const fredoka = Fredoka({
-  variable: "--font-fredoka",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-});
-
-const nunito = Nunito({
-  variable: "--font-nunito",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
 });
 
 const jetbrains = JetBrains_Mono({
   variable: "--font-jetbrains",
   subsets: ["latin"],
-  weight: ["400", "500", "700"],
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
-  title: "CodeQuest — See Your Python Code Come Alive!",
+  title: "CodeTrace - See Your Python Code Run Step by Step",
   description:
-    "A friendly code visualizer that shows you exactly what Python does, step by step. Perfect for young coders learning to understand and debug their code.",
+    "A clean, minimal Python code visualizer. Watch every line execute, inspect variables, trace the call stack, and understand how your program works.",
   keywords: [
     "Python",
-    "learn to code",
-    "kids coding",
     "code visualizer",
-    "debugging",
-    "education",
-    "programming for kids",
+    "debugger",
+    "learn to code",
+    "step by step",
+    "programming education",
   ],
-  authors: [{ name: "CodeQuest" }],
+  authors: [{ name: "CodeTrace" }],
 };
 
 export default function RootLayout({
@@ -45,7 +38,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${fredoka.variable} ${nunito.variable} ${jetbrains.variable} antialiased bg-background text-foreground overflow-hidden`}
+        className={`${inter.variable} ${jetbrains.variable} antialiased bg-background text-foreground overflow-hidden`}
       >
         {children}
         <Toaster />

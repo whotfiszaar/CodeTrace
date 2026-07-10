@@ -1,189 +1,201 @@
 export interface SampleCode {
   id: string;
+  day: number;
   title: string;
   description: string;
-  category: "recursion" | "algorithms" | "data-structures" | "oop" | "math";
+  category: string;
   code: string;
 }
 
 export const SAMPLE_CODES: SampleCode[] = [
   {
-    id: "fibonacci-memo",
-    title: "Memoized Fibonacci",
-    description:
-      "Classic recursion + memoization. Watch how the cache prevents redundant calls — the second fib(n-2) call returns instantly from the cache.",
-    category: "recursion",
-    code: `# Use memoization to optimize the recursive Fibonacci implementation.
-fibonacci_cache = {}
-
-def memoized_fibonacci(n):
-    # Return 1 for the first and second Fibonacci numbers (base case)
-    if n <= 2:
-        return 1
-
-    # If the result is already cached, return it from the cache
-    if n in fibonacci_cache:
-        return fibonacci_cache[n]
-
-    # Recursively calculate the Fibonacci number and store it in the cache
-    fibonacci_cache[n] = memoized_fibonacci(n - 1) + memoized_fibonacci(n - 2)
-    return fibonacci_cache[n]
-
-result = memoized_fibonacci(6)
-print(result)`,
+    id: "day1-hello",
+    day: 1,
+    title: "Day 1 - Your First Program",
+    description: "The simplest Python program. Python runs each line top to bottom and prints text to the screen.",
+    category: "Python Fundamentals",
+    code: `# Your very first Python program
+print("Hello, World!")
+print("I am learning Python.")
+print("This is fun!")`,
   },
   {
-    id: "fibonacci-naive",
-    title: "Naive Recursive Fibonacci",
-    description:
-      "Same Fibonacci, but WITHOUT memoization. Notice the exponential blowup — fib(2) and fib(1) are recomputed many times.",
-    category: "recursion",
-    code: `# Naive recursive Fibonacci — no caching, exponential time.
+    id: "day2-variables",
+    day: 2,
+    title: "Day 2 - Variables and Data Types",
+    description: "Variables are labeled boxes that store information. Watch Python create each one and fill it with a value.",
+    category: "Python Fundamentals",
+    code: `# Variables store information
+name = "Alex"
+age = 13
+height = 1.65
+is_student = True
+
+print(name, "is", age, "years old")`,
+  },
+  {
+    id: "day5-if-else",
+    day: 5,
+    title: "Day 5 - Making Decisions",
+    description: "Python checks conditions and chooses a path. Watch which branch Python actually takes.",
+    category: "Python Fundamentals",
+    code: `# Making decisions with if / elif / else
+temperature = 25
+
+if temperature > 30:
+    print("It is hot outside!")
+elif temperature > 20:
+    print("It is a nice day.")
+else:
+    print("It is cold outside.")`,
+  },
+  {
+    id: "day7-while",
+    day: 7,
+    title: "Day 7 - While Loop",
+    description: "A while loop repeats code as long as a condition stays True. Watch the counter change each time.",
+    category: "Python Fundamentals",
+    code: `# While loop: repeat while condition is True
+count = 1
+
+while count <= 5:
+    print("Count is", count)
+    count = count + 1
+
+print("Loop finished!")`,
+  },
+  {
+    id: "day8-for",
+    day: 8,
+    title: "Day 8 - For Loop and range()",
+    description: "A for loop repeats a known number of times. range() generates the numbers to loop over.",
+    category: "Python Fundamentals",
+    code: `# For loop with range()
+total = 0
+
+for i in range(1, 6):
+    total = total + i
+    print("Added", i, "total is now", total)
+
+print("Final total:", total)`,
+  },
+  {
+    id: "day10-functions",
+    day: 10,
+    title: "Day 10 - Functions",
+    description: "Functions are reusable blocks. Watch Python jump into the function, then come back with a result.",
+    category: "Python Fundamentals",
+    code: `# Functions are reusable blocks of code
+def greet(name):
+    message = "Hello, " + name + "!"
+    return message
+
+greeting = greet("Sam")
+print(greeting)
+
+greeting2 = greet("Riya")
+print(greeting2)`,
+  },
+  {
+    id: "day12-lists",
+    day: 12,
+    title: "Day 12 - Lists",
+    description: "Lists store many values in order. Watch the list grow as Python appends new items.",
+    category: "Python Fundamentals",
+    code: `# Lists store many values in order
+fruits = ["apple", "banana", "cherry"]
+print(fruits)
+
+fruits.append("date")
+fruits.append("elderberry")
+print(fruits)
+
+print("First fruit:", fruits[0])
+print("Total fruits:", len(fruits))`,
+  },
+  {
+    id: "day13-dicts",
+    day: 13,
+    title: "Day 13 - Dictionaries",
+    description: "Dictionaries store key-value pairs. Watch new keys appear as Python adds them.",
+    category: "Python Fundamentals",
+    code: `# Dictionaries store key-value pairs
+student = {"name": "Alex", "age": 13}
+print(student)
+
+student["city"] = "Mumbai"
+student["grade"] = "A"
+print(student)
+
+print(student["name"], "lives in", student["city"])`,
+  },
+  {
+    id: "day15-exceptions",
+    day: 15,
+    title: "Day 15 - Exception Handling",
+    description: "Python can catch errors gracefully with try/except. The program keeps running instead of crashing.",
+    category: "Python Fundamentals",
+    code: `# Handling errors gracefully
+try:
+    number = int("hello")
+    print(number)
+except ValueError:
+    print("That is not a valid number!")
+
+print("Program continues normally.")`,
+  },
+  {
+    id: "day22-prompts",
+    day: 22,
+    title: "Day 22 - Prompt Templates",
+    description: "AI prompts are built by combining strings. Watch Python assemble the full prompt piece by piece.",
+    category: "AI Theory",
+    code: `# Building a prompt for an AI model
+system_prompt = "You are a helpful tutor."
+user_name = "Riya"
+user_question = "What is a variable?"
+
+full_prompt = system_prompt + " "
+full_prompt = full_prompt + user_name + " asks: "
+full_prompt = full_prompt + user_question
+
+print(full_prompt)`,
+  },
+  {
+    id: "day27-messages",
+    day: 27,
+    title: "Day 27 - Chat Messages",
+    description: "AI chat uses a list of message dictionaries. Each message has a role and content. Watch the list build up.",
+    category: "Practical AI",
+    code: `# Chat messages structure for AI
+messages = []
+
+messages.append({"role": "system", "content": "You are friendly."})
+messages.append({"role": "user", "content": "Hi there!"})
+messages.append({"role": "assistant", "content": "Hello!"})
+
+print(messages[1]["content"])
+print("Total messages:", len(messages))`,
+  },
+  {
+    id: "fibonacci-memo",
+    day: 10,
+    title: "Recursion - Memoized Fibonacci",
+    description: "Classic recursion with caching. Watch the call stack grow and the cache fill up to avoid repeated work.",
+    category: "Python Fundamentals",
+    code: `# Memoization: caching results to avoid repeated work
+fibonacci_cache = {}
+
 def fib(n):
     if n <= 2:
         return 1
-    return fib(n - 1) + fib(n - 2)
+    if n in fibonacci_cache:
+        return fibonacci_cache[n]
+    fibonacci_cache[n] = fib(n - 1) + fib(n - 2)
+    return fibonacci_cache[n]
 
 result = fib(6)
 print(result)`,
-  },
-  {
-    id: "bubble-sort",
-    title: "Bubble Sort",
-    description:
-      "Watch the largest elements 'bubble up' to the end of the list on each pass. Variable swaps are highlighted in the inspector.",
-    category: "algorithms",
-    code: `# Bubble sort: swap adjacent out-of-order pairs until sorted.
-def bubble_sort(arr):
-    n = len(arr)
-    for i in range(n):
-        swapped = False
-        for j in range(0, n - i - 1):
-            if arr[j] > arr[j + 1]:
-                arr[j], arr[j + 1] = arr[j + 1], arr[j]
-                swapped = True
-        if not swapped:
-            break
-    return arr
-
-data = [5, 2, 9, 1, 7, 3]
-sorted_data = bubble_sort(data)
-print(sorted_data)`,
-  },
-  {
-    id: "binary-search",
-    title: "Binary Search",
-    description:
-      "Each iteration halves the search space. Watch 'lo' and 'hi' converge on the target.",
-    category: "algorithms",
-    code: `# Binary search on a sorted list.
-def binary_search(arr, target):
-    lo, hi = 0, len(arr) - 1
-    while lo <= hi:
-        mid = (lo + hi) // 2
-        if arr[mid] == target:
-            return mid
-        elif arr[mid] < target:
-            lo = mid + 1
-        else:
-            hi = mid - 1
-    return -1
-
-data = [1, 3, 5, 7, 9, 11, 13, 15]
-index = binary_search(data, 9)
-print(index)`,
-  },
-  {
-    id: "factorial",
-    title: "Recursive Factorial",
-    description:
-      "Simple, clean recursion. Watch the call stack grow on the way down and shrink on the way back up.",
-    category: "recursion",
-    code: `# Recursive factorial.
-def factorial(n):
-    if n <= 1:
-        return 1
-    return n * factorial(n - 1)
-
-result = factorial(5)
-print(result)`,
-  },
-  {
-    id: "stack-class",
-    title: "Stack Class (OOP)",
-    description:
-      "Object-oriented stack with push/pop/peek. The Memory panel shows the internal list growing and shrinking.",
-    category: "oop",
-    code: `# A simple Stack class.
-class Stack:
-    def __init__(self):
-        self.items = []
-
-    def push(self, item):
-        self.items.append(item)
-
-    def pop(self):
-        if self.is_empty():
-            return None
-        return self.items.pop()
-
-    def is_empty(self):
-        return len(self.items) == 0
-
-    def peek(self):
-        if self.is_empty():
-            return None
-        return self.items[-1]
-
-s = Stack()
-s.push(10)
-s.push(20)
-s.push(30)
-top = s.peek()
-popped = s.pop()
-print(top, popped)`,
-  },
-  {
-    id: "two-sum",
-    title: "Two Sum (Hash Map)",
-    description:
-      "Classic interview problem. The hash map 'seen' fills up as we scan — a single pass for O(n) time.",
-    category: "algorithms",
-    code: `# Two Sum: find two numbers that add up to target.
-def two_sum(nums, target):
-    seen = {}
-    for i, num in enumerate(nums):
-        complement = target - num
-        if complement in seen:
-            return [seen[complement], i]
-        seen[num] = i
-    return []
-
-result = two_sum([2, 7, 11, 15], 9)
-print(result)`,
-  },
-  {
-    id: "collatz",
-    title: "Collatz Conjecture",
-    description:
-      "The famous 3n+1 problem. Numbers bounce up and down but always (apparently) reach 1.",
-    category: "math",
-    code: `# Collatz conjecture: every positive integer eventually reaches 1.
-def collatz_steps(n):
-    steps = 0
-    sequence = [n]
-    while n != 1:
-        if n % 2 == 0:
-            n = n // 2
-        else:
-            n = 3 * n + 1
-        sequence.append(n)
-        steps += 1
-    return steps, sequence
-
-count, seq = collatz_steps(7)
-print("steps:", count)
-print("sequence:", seq)`,
   },
 ];
 

@@ -15,7 +15,7 @@ interface StepControlsProps {
   stepIndex: number;
   totalSteps: number;
   isPlaying: boolean;
-  speed: number;
+  speed: number; // milliseconds per step
   onPlay: () => void;
   onPause: () => void;
   onStepForward: () => void;
@@ -26,11 +26,12 @@ interface StepControlsProps {
   onReset: () => void;
 }
 
+// Speed presets: milliseconds per step
+// Slow = 1 step per 3 seconds, Normal = 1 step per 2 seconds, Fast = 1 step per 1 second
 const SPEED_PRESETS = [
-  { label: "🐢", value: 5,   name: "Slow" },
-  { label: "🚶", value: 15,  name: "Medium" },
-  { label: "🏃", value: 50,  name: "Fast" },
-  { label: "⚡", value: 120, name: "Turbo" },
+  { label: "1x", value: 3000, name: "Slow" },
+  { label: "2x", value: 2000, name: "Normal" },
+  { label: "3x", value: 1000, name: "Fast" },
 ];
 
 export function StepControls({
@@ -51,14 +52,14 @@ export function StepControls({
   const atEnd = stepIndex >= totalSteps - 1;
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
-      {/* Reset button */}
+    <div className="flex items-center justify-center gap-1.5">
+      {/* Reset */}
       <button
         onClick={onReset}
-        title="Start over"
-        className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-stone-200 bg-white text-stone-400 transition-all hover:border-rose-200 hover:bg-rose-50 hover:text-rose-400 active:scale-90"
+        title="Reset"
+        className="flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
       >
-        <RotateCcw className="h-4 w-4" />
+        <RotateCcw className="h-3.5 w-3.5" />
       </button>
 
       {/* Jump to start */}
@@ -66,40 +67,41 @@ export function StepControls({
         onClick={onJumpToStart}
         disabled={atStart}
         title="Jump to start"
-        className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-stone-200 bg-white text-stone-500 transition-all hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-500 active:scale-90 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-stone-200 disabled:hover:bg-white disabled:hover:text-stone-500"
+        className="flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
       >
-        <ChevronFirst className="h-5 w-5" />
+        <ChevronFirst className="h-4 w-4" />
       </button>
 
       {/* Step back */}
       <button
         onClick={onStepBackward}
         disabled={atStart}
-        title="Step back (← key)"
-        className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-stone-200 bg-white text-stone-500 transition-all hover:border-sky-200 hover:bg-sky-50 hover:text-sky-500 active:scale-90 disabled:cursor-not-allowed disabled:opacity-30"
+        title="Step back (Left arrow)"
+        className="flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
       >
-        <SkipBack className="h-5 w-5 fill-current" />
+        <SkipBack className="h-4 w-4 fill-current" />
       </button>
 
-      {/* Play / Pause — big and prominent */}
+      {/* Play / Pause */}
       <motion.button
-        whileTap={{ scale: 0.9 }}
+        whileTap={{ scale: 0.95 }}
         onClick={isPlaying ? onPause : onPlay}
         disabled={!isPlaying && atEnd}
         title={isPlaying ? "Pause (Space)" : "Play (Space)"}
-        className={`flex h-14 items-center gap-2 rounded-full px-6 font-display text-[15px] font-bold text-white shadow-lg transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 ${
-          isPlaying
-            ? "bg-gradient-to-r from-amber-400 to-orange-400 shadow-amber-200"
-            : "bg-gradient-to-r from-emerald-400 to-teal-400 shadow-emerald-200"
-        }`}
+        className={
+          "flex h-9 items-center gap-1.5 rounded-md px-4 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 " +
+          (isPlaying
+            ? "bg-zinc-900 text-white hover:bg-zinc-800"
+            : "bg-zinc-900 text-white hover:bg-zinc-800")
+        }
       >
         {isPlaying ? (
           <>
-            <Pause className="h-5 w-5 fill-current" /> Pause
+            <Pause className="h-3.5 w-3.5 fill-current" /> Pause
           </>
         ) : (
           <>
-            <Play className="h-5 w-5 fill-current" /> Play
+            <Play className="h-3.5 w-3.5 fill-current" /> Play
           </>
         )}
       </motion.button>
@@ -108,10 +110,10 @@ export function StepControls({
       <button
         onClick={onStepForward}
         disabled={atEnd}
-        title="Step forward (→ key)"
-        className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-stone-200 bg-white text-stone-500 transition-all hover:border-sky-200 hover:bg-sky-50 hover:text-sky-500 active:scale-90 disabled:cursor-not-allowed disabled:opacity-30"
+        title="Step forward (Right arrow)"
+        className="flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
       >
-        <SkipForward className="h-5 w-5 fill-current" />
+        <SkipForward className="h-4 w-4 fill-current" />
       </button>
 
       {/* Jump to end */}
@@ -119,26 +121,27 @@ export function StepControls({
         onClick={onJumpToEnd}
         disabled={atEnd}
         title="Jump to end"
-        className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-stone-200 bg-white text-stone-500 transition-all hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-500 active:scale-90 disabled:cursor-not-allowed disabled:opacity-30"
+        className="flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
       >
-        <ChevronLast className="h-5 w-5" />
+        <ChevronLast className="h-4 w-4" />
       </button>
 
-      {/* Speed presets */}
+      {/* Speed selector */}
       {totalSteps > 0 && (
-        <div className="ml-2 flex items-center gap-1 rounded-full border-2 border-stone-200 bg-white p-1">
+        <div className="ml-2 flex items-center gap-0.5 rounded-md border border-zinc-200 bg-white p-0.5">
           {SPEED_PRESETS.map((preset) => {
             const isActive = speed === preset.value;
             return (
               <button
                 key={preset.value}
                 onClick={() => onSpeedChange(preset.value)}
-                title={`${preset.name} (${preset.value} steps/sec)`}
-                className={`flex h-9 w-9 items-center justify-center rounded-full text-[16px] transition-all active:scale-90 ${
-                  isActive
-                    ? "bg-emerald-100 ring-2 ring-emerald-300"
-                    : "hover:bg-stone-100"
-                }`}
+                title={`${preset.name} (${preset.value / 1000}s per step)`}
+                className={
+                  "flex h-7 min-w-[32px] items-center justify-center rounded px-1.5 font-mono text-[11px] font-medium transition-colors " +
+                  (isActive
+                    ? "bg-zinc-900 text-white"
+                    : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900")
+                }
               >
                 {preset.label}
               </button>
