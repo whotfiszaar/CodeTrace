@@ -69,7 +69,7 @@ export function CodeViewer({
       <div
         ref={lineNumbersRef}
         className="absolute left-0 top-0 z-30 select-none overflow-hidden border-r border-zinc-100 bg-white py-3"
-        style={{ width: "42px", height: "100%" }}
+        style={{ width: "48px", height: "100%" }}
       >
         <div>
           {lines.map((_, i) => {
@@ -82,7 +82,7 @@ export function CodeViewer({
                 style={{ height: `${LINE_HEIGHT}px` }}
                 className="group relative flex items-center justify-end pr-2"
               >
-                {/* Breakpoint dot - clickable */}
+                {/* Breakpoint dot - clickable, always visible */}
                 {onToggleBreakpoint && (
                   <button
                     onClick={(e) => {
@@ -90,19 +90,19 @@ export function CodeViewer({
                       e.stopPropagation();
                       onToggleBreakpoint(lineNo);
                     }}
-                    className="absolute left-1 top-1/2 flex h-3.5 w-3.5 -translate-y-1/2 items-center justify-center rounded-full transition-all"
+                    className="absolute left-1.5 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full transition-all hover:bg-red-100"
                     title={hasBreakpoint ? "Remove breakpoint" : "Add breakpoint"}
                   >
                     {hasBreakpoint ? (
-                      <span className="h-3 w-3 rounded-full bg-red-500 shadow-sm ring-1 ring-red-300" />
+                      <span className="h-3 w-3 rounded-full bg-red-500 shadow-sm" />
                     ) : (
-                      <span className="h-3 w-3 rounded-full bg-transparent opacity-0 ring-1 ring-zinc-300 transition-opacity group-hover:opacity-100 hover:bg-red-200 hover:ring-red-400" />
+                      <span className="h-2.5 w-2.5 rounded-full border border-zinc-200 bg-white transition-colors group-hover:border-red-300 group-hover:bg-red-50" />
                     )}
                   </button>
                 )}
                 <span
                   className={
-                    "text-[12px] transition-colors " +
+                    "ml-5 text-[12px] transition-colors " +
                     (isCurrent ? "font-semibold text-zinc-900" : "text-zinc-300")
                   }
                 >
@@ -118,7 +118,7 @@ export function CodeViewer({
       <div
         ref={highlightOverlayRef}
         className="absolute top-0 z-10 overflow-hidden"
-        style={{ left: "42px", right: 0, height: "100%" }}
+        style={{ left: "48px", right: 0, height: "100%" }}
       >
         <div style={{ paddingTop: PAD_TOP, paddingLeft: PAD_LEFT, paddingBottom: 200 }}>
           {lines.map((_, i) => {
@@ -151,7 +151,7 @@ export function CodeViewer({
       <div
         ref={preRef}
         className="absolute top-0 z-20 overflow-auto"
-        style={{ left: "42px", right: 0, height: "100%" }}
+        style={{ left: "48px", right: 0, height: "100%" }}
         aria-hidden
       >
         <div style={{ paddingTop: PAD_TOP, paddingLeft: PAD_LEFT, paddingBottom: 200, paddingRight: 16 }}>
@@ -188,7 +188,7 @@ export function CodeViewer({
         spellCheck={false}
         className="absolute top-0 z-40 resize-none overflow-auto whitespace-pre bg-transparent caret-blue-500 outline-none"
         style={{
-          left: "42px",
+          left: "48px",
           right: 0,
           height: "100%",
           paddingTop: PAD_TOP,

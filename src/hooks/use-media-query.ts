@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 
+// Returns false during SSR and initial client render, then updates after mount.
+// This prevents hydration mismatches when layout depends on screen size.
 export function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(false);
 
@@ -13,6 +15,8 @@ export function useMediaQuery(query: string): boolean {
     return () => media.removeEventListener("change", update);
   }, [query]);
 
+  // Always return false on first render (SSR + initial client), 
+  // then update after mount. This prevents hydration mismatch.
   return matches;
 }
 

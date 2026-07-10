@@ -369,7 +369,9 @@ export function loadPyodide(): Promise<any> {
             reject(new Error("loadPyodide not available after script load"));
             return;
           }
-          const py = await window.loadPyodide({ indexURL: PYODIDE_INDEX });
+          // Bind to window to avoid "Illegal invocation" errors
+          const loadFn = window.loadPyodide.bind(window);
+          const py = await loadFn({ indexURL: PYODIDE_INDEX });
           resolve(py);
         } catch (err) {
           reject(err);
@@ -381,8 +383,8 @@ export function loadPyodide(): Promise<any> {
       // Script already there - wait for it to be ready
       const wait = () => {
         if (window.loadPyodide) {
-          window
-            .loadPyodide({ indexURL: PYODIDE_INDEX })
+          const loadFn = window.loadPyodide.bind(window);
+          loadFn({ indexURL: PYODIDE_INDEX })
             .then(resolve)
             .catch(reject);
         } else {
@@ -409,9 +411,12 @@ export async function ensureTracerLoaded(): Promise<any> {
 
 export async function tracePythonCode(sourceCode: string, inputValues?: string[]): Promise<TraceResult> {
   const py = await ensureTracerLoaded();
+  // Pass data as strings to avoid JS-to-Python conversion issues
   py.globals.set("__user_source__", sourceCode);
-  py.globals.set("__input_values__", inputValues || []);
-  const raw = py.runPython("trace_code(__user_source__, __input_values__)");
+  // Pass input values as a JSON string, parse in Python
+  const inputJson = JSON.stringify(inputValues || []);
+  py.globals.set("__input_json__", inputJson);
+  const raw = py.runPython("import json; trace_code(__user_source__, json.loads(__input_json__))");
   // raw is a Python dict - convert to JS
   const result = raw.toJs({ dict_converter: Object.fromEntries });
   // functionStats is a nested dict - ensure proper conversion
