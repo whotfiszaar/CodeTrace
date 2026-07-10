@@ -404,6 +404,14 @@ export function explainError(error: string): ErrorExplanation {
     };
   }
 
+  if (error.includes("EOFError") || error.includes("No more input values")) {
+    return {
+      title: "Not enough input values",
+      message: "The program called input() more times than you provided values for. This usually happens when input() is inside a loop.",
+      fix: "Add more input values in the input field. For inputs in loops, separate multiple values with commas (e.g. 3, 5, 7).",
+    };
+  }
+
   if (error.includes("AttributeError") || error.includes("has no attribute")) {
     const match = error.match(/has no attribute '([^']+)'/);
     const attr = match?.[1] || "that attribute";

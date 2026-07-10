@@ -29,24 +29,26 @@ export function CodeViewer({
 }: CodeViewerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const preRef = useRef<HTMLDivElement>(null);
-  const lineNumbersRef = useRef<HTMLDivElement>(null);
-  const highlightOverlayRef = useRef<HTMLDivElement>(null);
+  const lineNumbersInnerRef = useRef<HTMLDivElement>(null);
+  const highlightInnerRef = useRef<HTMLDivElement>(null);
 
   const lines = useMemo(() => code.split("\n"), [code]);
 
+  // Sync all layers to the textarea's scroll position
   const handleScroll = () => {
     const ta = textareaRef.current;
     if (!ta) return;
+    const { scrollTop, scrollLeft } = ta;
+    // Use transform for smooth sync on overflow-hidden containers
+    if (lineNumbersInnerRef.current) {
+      lineNumbersInnerRef.current.style.transform = `translateY(${-scrollTop}px)`;
+    }
+    if (highlightInnerRef.current) {
+      highlightInnerRef.current.style.transform = `translate(${-scrollLeft}px, ${-scrollTop}px)`;
+    }
     if (preRef.current) {
-      preRef.current.scrollTop = ta.scrollTop;
-      preRef.current.scrollLeft = ta.scrollLeft;
-    }
-    if (lineNumbersRef.current) {
-      lineNumbersRef.current.scrollTop = ta.scrollTop;
-    }
-    if (highlightOverlayRef.current) {
-      highlightOverlayRef.current.scrollTop = ta.scrollTop;
-      highlightOverlayRef.current.scrollLeft = ta.scrollLeft;
+      preRef.current.scrollTop = scrollTop;
+      preRef.current.scrollLeft = scrollLeft;
     }
   };
 
@@ -63,27 +65,30 @@ export function CodeViewer({
     }
   }, [currentLine]);
 
+  // Check if a line has actual code (not empty/whitespace)
+  const hasCode = (lineText: string) => lineText.trim().length > 0;
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-white font-mono text-[13px] leading-[22px]">
-      {/* Line number gutter with breakpoint support */}
+      {/* Line number gutter - overflow hidden, inner content translated */}
       <div
-        ref={lineNumbersRef}
-        className="absolute left-0 top-0 z-30 select-none overflow-hidden border-r border-zinc-100 bg-white py-3"
+        className="absolute left-0 top-0 z-30 select-none overflow-hidden border-r border-zinc-100 bg-white"
         style={{ width: "48px", height: "100%" }}
       >
-        <div>
-          {lines.map((_, i) => {
+        <div ref={lineNumbersInnerRef} style={{ paddingTop: PAD_TOP, willChange: "transform" }}>
+          {lines.map((lineText, i) => {
             const lineNo = i + 1;
             const isCurrent = lineNo === currentLine;
             const hasBreakpoint = breakpoints.includes(lineNo);
+            const lineHasCode = hasCode(lineText);
             return (
               <div
                 key={i}
                 style={{ height: `${LINE_HEIGHT}px` }}
                 className="group relative flex items-center justify-end pr-2"
               >
-                {/* Breakpoint dot - clickable, always visible */}
-                {onToggleBreakpoint && (
+                {/* Breakpoint dot - only on lines with code */}
+                {onToggleBreakpoint && lineHasCode && (
                   <button
                     onClick={(e) => {
                       e.preventDefault();
@@ -114,14 +119,13 @@ export function CodeViewer({
         </div>
       </div>
 
-      {/* Highlight overlay */}
+      {/* Highlight overlay - overflow hidden, inner content translated */}
       <div
-        ref={highlightOverlayRef}
         className="absolute top-0 z-10 overflow-hidden"
         style={{ left: "48px", right: 0, height: "100%" }}
       >
-        <div style={{ paddingTop: PAD_TOP, paddingLeft: PAD_LEFT, paddingBottom: 200 }}>
-          {lines.map((_, i) => {
+        <div ref={highlightInnerRef} style={{ paddingTop: PAD_TOP, paddingLeft: PAD_LEFT, paddingBottom: 200, willChange: "transform" }}>
+          {lines.map((lineText, i) => {
             const lineNo = i + 1;
             const isCurrent = lineNo === currentLine;
             const isTouched = highlightLines.includes(lineNo) && !isCurrent;
@@ -147,7 +151,7 @@ export function CodeViewer({
         </div>
       </div>
 
-      {/* Syntax-highlighted code */}
+      {/* Syntax-highlighted code - scrolls with textarea */}
       <div
         ref={preRef}
         className="absolute top-0 z-20 overflow-auto"
@@ -178,7 +182,7 @@ export function CodeViewer({
         </div>
       </div>
 
-      {/* Editable textarea overlay */}
+      {/* Editable textarea overlay - drives the scroll */}
       <textarea
         ref={textareaRef}
         value={code}

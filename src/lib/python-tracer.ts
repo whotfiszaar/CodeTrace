@@ -124,7 +124,7 @@ def trace_code(source_code, input_values=None):
         # Show the prompt in stdout so the user sees what was asked
         if prompt:
             stdout_buffer.write(str(prompt))
-        # Return the next predefined input value, or empty string if exhausted
+        # Return the next predefined input value
         if input_index[0] < len(input_queue):
             val = input_queue[input_index[0]]
             input_index[0] += 1
@@ -132,9 +132,10 @@ def trace_code(source_code, input_values=None):
             # Use chr(10) for newline to avoid escaping issues
             stdout_buffer.write(str(val) + chr(10))
             return str(val)
-        # No more input values - return empty string to avoid infinite loops
+        # No more input values - raise a clear error instead of returning empty string
+        # (empty string causes confusing errors like "invalid literal for int() with base 10: ''")
         stdout_buffer.write(chr(10))
-        return ""
+        raise EOFError("No more input values. The program called input() more times than expected. Add more input values and try again.")
 
     def emit(event, frame, arg):
         # Only trace user code (filename == '<user_code>')
