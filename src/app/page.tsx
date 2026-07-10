@@ -28,7 +28,7 @@ import { FlowGraph } from "@/components/kid/flow-graph";
 import { SAMPLE_CODES, DEFAULT_CODE, CATEGORIES, DIFFICULTIES } from "@/lib/sample-codes";
 import { tracePythonCode, type TraceResult } from "@/lib/python-tracer";
 import { narrateStep } from "@/lib/narrator";
-import { analyzeInputs } from "@/lib/input-analyzer";
+import { analyzeInputs, extractSuggestedValues } from "@/lib/input-analyzer";
 import { useIsDesktop } from "@/hooks/use-media-query";
 
 export default function Home() {
@@ -45,7 +45,10 @@ export default function Home() {
   const [filterCategory, setFilterCategory] = useState("All");
   const [filterDifficulty, setFilterDifficulty] = useState("All");
   const [breakpoints, setBreakpoints] = useState<number[]>([]);
-  const [inputValues, setInputValues] = useState<string[]>([]);
+  // inputValues is now a 2D array: [requirementIndex][valueIndex]
+  // For non-loop inputs: [["value"]]
+  // For loop inputs: [["3"], ["5"], ["7"]] - user can add multiple
+  const [inputValues, setInputValues] = useState<string[][]>([[]]);
 
   const playIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isDesktop = useIsDesktop();
@@ -53,21 +56,52 @@ export default function Home() {
   // Dynamically analyze code for input() requirements
   const inputRequirements = useMemo(() => analyzeInputs(code), [code]);
 
-  // Update inputValues array when inputRequirements change
+  // Get suggested values from current example description
+  const currentExample = SAMPLE_CODES.find((e) => e.id === selectedExample);
+  const suggestedValues = useMemo(
+    () => (currentExample ? extractSuggestedValues(currentExample.description) : null),
+    [currentExample],
+  );
+
+  // Initialize/reset inputValues when inputRequirements change
   useEffect(() => {
-    setInputValues((prev) => {
-      const newValues = inputRequirements.map((_, idx) => prev[idx] || "");
-      return newValues;
-    });
+    setInputValues(inputRequirements.map(() => [""]));
   }, [inputRequirements]);
 
-  const handleInputChange = useCallback((index: number, value: string) => {
+  // Handle input value change (2D: reqIndex, valIndex)
+  const handleInputChange = useCallback((reqIdx: number, valIdx: number, value: string) => {
     setInputValues((prev) => {
-      const next = [...prev];
-      next[index] = value;
+      const next = prev.map((arr) => [...arr]);
+      if (!next[reqIdx]) next[reqIdx] = [""];
+      next[reqIdx][valIdx] = value;
       return next;
     });
   }, []);
+
+  // Add a new input value field for a loop input
+  const handleAddInputValue = useCallback((reqIdx: number) => {
+    setInputValues((prev) => {
+      const next = prev.map((arr) => [...arr]);
+      if (!next[reqIdx]) next[reqIdx] = [""];
+      next[reqIdx].push("");
+      return next;
+    });
+  }, []);
+
+  // Remove an input value field for a loop input
+  const handleRemoveInputValue = useCallback((reqIdx: number, valIdx: number) => {
+    setInputValues((prev) => {
+      const next = prev.map((arr) => [...arr]);
+      if (!next[reqIdx] || next[reqIdx].length <= 1) return prev;
+      next[reqIdx].splice(valIdx, 1);
+      return next;
+    });
+  }, []);
+
+  // Reset all input values to empty
+  const resetInputValues = useCallback(() => {
+    setInputValues(inputRequirements.map(() => [""]));
+  }, [inputRequirements]);
 
   const touchedLines = useMemo(() => {
     if (!traceResult) return [];
@@ -112,16 +146,20 @@ export default function Home() {
     setPyodideError(null);
     setPyodideLoading(true);
     try {
-      // Parse input values - for inputs in loops, split by commas
+      // Flatten the 2D inputValues array into a 1D list of inputs
+      // For non-loop inputs: take the single value
+      // For loop inputs: take all values (one per loop iteration)
       const inputs: string[] = [];
-      inputRequirements.forEach((req, idx) => {
-        const rawValue = inputValues[idx] || "";
+      inputRequirements.forEach((req, reqIdx) => {
+        const values = inputValues[reqIdx] || [""];
         if (req.inLoop) {
-          // Split comma-separated values for loop inputs
-          const parts = rawValue.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
-          inputs.push(...parts);
+          // For loop inputs, add all non-empty values
+          values.forEach((v) => {
+            if (v.trim()) inputs.push(v.trim());
+          });
         } else {
-          inputs.push(rawValue);
+          // For non-loop inputs, take the first (and only) value
+          inputs.push((values[0] || "").trim());
         }
       });
       const result = await tracePythonCode(code, inputs);
@@ -136,15 +174,18 @@ export default function Home() {
     } finally {
       setIsRunning(false);
       setPyodideLoading(false);
+      // Reset input values after each run so user starts fresh next time
+      resetInputValues();
     }
-  }, [code, inputValues, inputRequirements]);
+  }, [code, inputValues, inputRequirements, resetInputValues]);
 
   const handleReset = useCallback(() => {
     setTraceResult(null);
     setCurrentStepIndex(0);
     setIsPlaying(false);
     setPyodideError(null);
-  }, []);
+    resetInputValues();
+  }, [resetInputValues]);
 
   // Toggle a breakpoint on a line number
   const handleToggleBreakpoint = useCallback((line: number) => {
@@ -231,8 +272,6 @@ export default function Home() {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [traceResult, currentStepIndex]);
-
-  const currentExample = SAMPLE_CODES.find((e) => e.id === selectedExample);
 
   // Shared inspector tabs content
   const inspectorTabs = (
@@ -509,7 +548,10 @@ export default function Home() {
                     inputRequirements={inputRequirements}
                     inputValues={inputValues}
                     onInputChange={handleInputChange}
+                    onAddInputValue={handleAddInputValue}
+                    onRemoveInputValue={handleRemoveInputValue}
                     hasRun={!!traceResult}
+                    suggestedValues={suggestedValues}
                   />
                 </ResizablePanel>
               </ResizablePanelGroup>
@@ -562,7 +604,10 @@ export default function Home() {
               inputRequirements={inputRequirements}
               inputValues={inputValues}
               onInputChange={handleInputChange}
+              onAddInputValue={handleAddInputValue}
+              onRemoveInputValue={handleRemoveInputValue}
               hasRun={!!traceResult}
+              suggestedValues={suggestedValues}
               breakpoints={breakpoints}
               onToggleBreakpoint={handleToggleBreakpoint}
             />
@@ -595,7 +640,10 @@ function MobileTabs({
   inputRequirements,
   inputValues,
   onInputChange,
+  onAddInputValue,
+  onRemoveInputValue,
   hasRun,
+  suggestedValues,
   breakpoints,
   onToggleBreakpoint,
 }: {
@@ -612,9 +660,12 @@ function MobileTabs({
   errorStep?: number | null;
   inspectorTabs: React.ReactNode;
   inputRequirements: InputRequirement[];
-  inputValues: string[];
-  onInputChange: (index: number, value: string) => void;
+  inputValues: string[][];
+  onInputChange: (reqIdx: number, valIdx: number, value: string) => void;
+  onAddInputValue: (reqIdx: number) => void;
+  onRemoveInputValue: (reqIdx: number, valIdx: number) => void;
   hasRun: boolean;
+  suggestedValues?: string[] | null;
   breakpoints: number[];
   onToggleBreakpoint: (line: number) => void;
 }) {
@@ -689,7 +740,10 @@ function MobileTabs({
           inputRequirements={inputRequirements}
           inputValues={inputValues}
           onInputChange={onInputChange}
+          onAddInputValue={onAddInputValue}
+          onRemoveInputValue={onRemoveInputValue}
           hasRun={hasRun}
+          suggestedValues={suggestedValues}
         />
       </TabsContent>
     </Tabs>

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { explainError } from "@/lib/narrator";
 import type { InputRequirement } from "@/lib/input-analyzer";
-import { Terminal } from "lucide-react";
+import { Terminal, Plus, X } from "lucide-react";
 
 interface OutputPanelProps {
   stdout: string;
@@ -14,9 +14,12 @@ interface OutputPanelProps {
   errorStep?: number | null;
   // Dynamic input props
   inputRequirements: InputRequirement[];
-  inputValues: string[];
-  onInputChange: (index: number, value: string) => void;
+  inputValues: string[][];
+  onInputChange: (reqIndex: number, valueIndex: number, value: string) => void;
+  onAddInputValue: (reqIndex: number) => void;
+  onRemoveInputValue: (reqIndex: number, valueIndex: number) => void;
   hasRun: boolean;
+  suggestedValues?: string[] | null;
 }
 
 export function PrintPanel({
@@ -28,7 +31,10 @@ export function PrintPanel({
   inputRequirements,
   inputValues,
   onInputChange,
+  onAddInputValue,
+  onRemoveInputValue,
   hasRun,
+  suggestedValues,
 }: OutputPanelProps) {
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -36,7 +42,8 @@ export function PrintPanel({
   }, [stdout, errorMessage]);
 
   const errorExplanation = hasError && errorMessage ? explainError(errorMessage) : null;
-  const showInputs = inputRequirements.length > 0 && !hasRun;
+  // Show inputs before running OR after a run (so user can modify and retry)
+  const showInputs = inputRequirements.length > 0;
 
   return (
     <div className="flex h-full flex-col bg-white">
@@ -44,7 +51,7 @@ export function PrintPanel({
       <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 px-3 py-2">
         <Terminal className="h-3.5 w-3.5 text-zinc-400" />
         <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-          {showInputs ? "Input Required" : "Output"}
+          {hasRun ? "Output" : showInputs ? "Input & Output" : "Output"}
         </span>
         {stdout && (
           <span className="ml-auto font-mono text-[10px] text-zinc-400">
@@ -54,7 +61,7 @@ export function PrintPanel({
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        {/* Dynamic input section - shows before running if inputs are needed */}
+        {/* Dynamic input section - always visible when inputs are needed */}
         <AnimatePresence>
           {showInputs && (
             <motion.div
@@ -70,68 +77,114 @@ export function PrintPanel({
                   </span>
                   <span className="text-[11px] font-medium text-zinc-600">
                     {inputRequirements.length === 1
-                      ? "input needed before running"
-                      : "inputs needed before running"}
+                      ? "input needed"
+                      : "inputs needed"}
                   </span>
+                  {hasRun && (
+                    <span className="ml-auto text-[10px] text-zinc-400">
+                      Modify values and click Run again
+                    </span>
+                  )}
                 </div>
-                <div className="space-y-2">
-                  {inputRequirements.map((req, idx) => (
-                    <div key={req.id} className="flex items-start gap-2">
-                      <span className="mt-1.5 font-mono text-[10px] text-zinc-400">
-                        [{idx + 1}]
-                      </span>
-                      <label className="min-w-0 flex-1">
-                        <span className="block truncate font-mono text-[11px] text-zinc-500">
-                          {req.prompt}
-                        </span>
-                        <input
-                          type="text"
-                          value={inputValues[idx] || ""}
-                          onChange={(e) => onInputChange(idx, e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                            }
-                          }}
-                          placeholder={req.inLoop ? "Values (separate with commas)" : "Enter value..."}
-                          spellCheck={false}
-                          className="mt-0.5 w-full rounded-md border border-zinc-300 bg-white px-2 py-1 font-mono text-[12px] text-zinc-700 outline-none transition-colors focus:border-blue-400 focus:ring-1 focus:ring-blue-200 placeholder:text-zinc-300"
-                        />
-                      </label>
-                      {req.inLoop && (
-                        <span className="mt-1 shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-medium text-amber-600">
-                          in loop
-                        </span>
-                      )}
-                    </div>
-                  ))}
+                <div className="space-y-3">
+                  {inputRequirements.map((req, reqIdx) => {
+                    const values = inputValues[reqIdx] || [""];
+                    const isLoop = req.inLoop;
+                    return (
+                      <div key={req.id} className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[11px] text-zinc-500">
+                            {req.prompt}
+                          </span>
+                          {isLoop && (
+                            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-medium text-amber-600">
+                              in loop
+                            </span>
+                          )}
+                        </div>
+                        {/* Input value fields */}
+                        <div className="space-y-1">
+                          {values.map((val, valIdx) => (
+                            <div key={valIdx} className="flex items-center gap-1.5">
+                              <span className="w-5 shrink-0 text-right font-mono text-[10px] text-zinc-400">
+                                {isLoop ? `${valIdx + 1}.` : "→"}
+                              </span>
+                              <input
+                                type="text"
+                                value={val}
+                                onChange={(e) => onInputChange(reqIdx, valIdx, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                  }
+                                }}
+                                placeholder={
+                                  suggestedValues && suggestedValues[valIdx]
+                                    ? `e.g. ${suggestedValues[valIdx]}`
+                                    : "Enter value..."
+                                }
+                                spellCheck={false}
+                                className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2 py-1 font-mono text-[12px] text-zinc-700 outline-none transition-colors focus:border-blue-400 focus:ring-1 focus:ring-blue-200 placeholder:text-zinc-300"
+                              />
+                              {/* Remove button for loop inputs (only if more than 1) */}
+                              {isLoop && values.length > 1 && (
+                                <button
+                                  onClick={() => onRemoveInputValue(reqIdx, valIdx)}
+                                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-500"
+                                  title="Remove this value"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        {/* Add more button for loop inputs */}
+                        {isLoop && (
+                          <button
+                            onClick={() => onAddInputValue(reqIdx)}
+                            className="flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium text-blue-600 transition-colors hover:bg-blue-50"
+                          >
+                            <Plus className="h-3 w-3" />
+                            Add another value
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-                <p className="mt-2 text-[10px] text-zinc-400">
-                  {inputRequirements.some((r) => r.inLoop)
-                    ? "Inputs in loops: enter values separated by commas (e.g. 3, 5, 7). Each value is used for one loop iteration."
-                    : "Fill in the values above, then click Run."}
-                </p>
+                {!hasRun && (
+                  <p className="mt-2 text-[10px] text-zinc-400">
+                    {inputRequirements.some((r) => r.inLoop)
+                      ? "For inputs in loops, add one value per loop iteration using the + button."
+                      : "Fill in the values above, then click Run."}
+                  </p>
+                )}
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* Input echo - shows what was entered after running */}
-        {hasRun && inputRequirements.length > 0 && inputValues.some((v) => v.trim()) && (
+        {hasRun && inputRequirements.length > 0 && (
           <div className="border-b border-zinc-100 bg-zinc-50/30 px-3 py-2">
             <div className="mb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-400">
-              Inputs Provided
+              Inputs Used
             </div>
             <div className="space-y-0.5">
-              {inputRequirements.map((req, idx) => (
-                <div key={req.id} className="flex items-center gap-2 font-mono text-[11px]">
-                  <span className="text-zinc-400">{req.prompt}</span>
-                  <span className="text-zinc-300">→</span>
-                  <span className="font-medium text-blue-600">
-                    {inputValues[idx] || "(empty)"}
-                  </span>
-                </div>
-              ))}
+              {inputRequirements.map((req, reqIdx) => {
+                const values = inputValues[reqIdx] || [];
+                const nonEmpty = values.filter((v) => v.trim());
+                return (
+                  <div key={req.id} className="flex items-start gap-2 font-mono text-[11px]">
+                    <span className="text-zinc-400">{req.prompt}</span>
+                    <span className="text-zinc-300">→</span>
+                    <span className="font-medium text-blue-600">
+                      {nonEmpty.length > 0 ? nonEmpty.join(", ") : "(empty)"}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

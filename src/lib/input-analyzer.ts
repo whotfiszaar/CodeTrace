@@ -6,12 +6,13 @@ export interface InputRequirement {
   prompt: string;
   defaultValue: string;
   inLoop: boolean;
+  suggestedValues?: string[];
 }
 
 /**
  * Scans Python code for input() calls and extracts prompt strings.
  * Also detects if the input() is inside a loop (while/for) so the UI can
- * warn the user that multiple values may be needed.
+ * allow the user to add multiple values dynamically.
  */
 export function analyzeInputs(code: string): InputRequirement[] {
   const inputs: InputRequirement[] = [];
@@ -69,4 +70,23 @@ export function analyzeInputs(code: string): InputRequirement[] {
   }
 
   return inputs;
+}
+
+/**
+ * Extracts suggested input values from the example description.
+ * Looks for patterns like "try: 3, 5, 7" or "enter: Alex, 14"
+ */
+export function extractSuggestedValues(description: string): string[] | null {
+  // Look for patterns like "try: 3, 5, 7" or "inputs: Alex, 14"
+  const match = description.match(/(?:try|inputs?|enter|values?):\s*(.+?)(?:\.|$)/i);
+  if (match) {
+    const values = match[1]
+      .split(/[,;]/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0 && !s.match(/^(e\.g\.?|example)$/i));
+    if (values.length > 0) {
+      return values;
+    }
+  }
+  return null;
 }
